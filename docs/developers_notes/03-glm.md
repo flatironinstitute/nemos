@@ -11,7 +11,7 @@ The [`nemos.glm`](nemos_glm) module currently  offers implementations of two GLM
 1. [`GLM`](nemos.glm.GLM): A direct implementation of a feedforward GLM.
 2. [`PopulationGLM`](nemos.glm.PopulationGLM): An implementation of a GLM for fitting a populaiton of neuron in a vectorized manner. This class inherits from [`GLM`](nemos.glm.GLM) and redefines the [`fit`](nemos.glm.GLM.fit) and `_predict` to fit the model and predict the firing rate.
 
-Our design aligns with the `scikit-learn` API, so that our GLM classes can be used with the well-established `scikit-learn` pipeline and its cross-validation tools.
+Our design follows the `scikit-learn` API, so our GLM classes work with the `scikit-learn` pipeline and its cross-validation tools.
 
 The classes provided here are modular by design offering a standard foundation for any GLM variant.
 
@@ -19,7 +19,7 @@ Instantiating a specific GLM simply requires providing an observation model (Gam
 
 
 <figure markdown>
-    <img src="../_static/classes_nemos.png" alt="NeMoS classes."/>
+    <img src="../_static/classes_nemos.svg" alt="NeMoS classes."/>
     <figcaption>Schematic of the module interactions.</figcaption>
 </figure>
 
@@ -92,7 +92,7 @@ The `GLMValidator` handles conversion between user-facing tuples and internal `G
 
 ## The Concrete Class `PopulationGLM`
 
-The [`PopulationGLM`](nemos.glm.PopulationGLM) class is an extension of the [`GLM`](nemos.glm.GLM), designed to fit multiple neurons jointly. This involves vectorized fitting processes that efficiently handle multiple neurons simultaneously, leveraging the inherent parallelism.
+The [`PopulationGLM`](nemos.glm.PopulationGLM) class is an extension of the [`GLM`](nemos.glm.GLM), designed to fit multiple neurons jointly. The fit is vectorized over neurons, so all of them are fit in parallel.
 
 ### `PopulationGLM` Specific Attributes
 
