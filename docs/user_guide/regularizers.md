@@ -144,7 +144,7 @@ $f$ is the model's loss, which for a GLM is the negative log-likelihood of the o
 
 ### The penalty of each class
 
-Every panel below gives $P$ for a strength $\alpha$ shared by all the coefficients. The strength can also be set per coefficient or per group, which the [per-parameter strengths guide](finegrained_regularization) covers.
+Every panel below gives $P$ for a strength $\alpha$ shared by all the coefficients. The strength can also be set per coefficient or per group, which the [fine-grained regularization guide](finegrained_regularization) covers.
 
 ::::{tab-set}
 
@@ -554,13 +554,14 @@ print("ratio 1.0: ", elastic_net.penalty_fn(params, strength=(0.1, 1.0))(params)
 print("Lasso:     ", lasso.penalty_fn(params, strength=0.1)(params))
 ```
 
+(regularizers-finegrained-strengths)=
 ### Fine-grained strengths
 
 Beyond a scalar, each class accepts a strength with more structure, and what that structure is depends on what the penalty acts on.
 
 #### Ridge and Lasso: matching the parameters
 
-The strength can be an array with one entry per coefficient, or a pytree matching the parameters, with a scalar or an array on each leaf. A strength of zero leaves a coefficient unpenalized. The [per-parameter strengths guide](finegrained_regularization) covers the accepted forms, including the dictionaries that match a pytree of predictors.
+The strength can be an array with one entry per coefficient, or a pytree matching the parameters, with a scalar or an array on each leaf. A strength of zero leaves a coefficient unpenalized. The [fine-grained regularization guide](finegrained_regularization) sets these strengths on a model, with a dictionary of predictors and with one strength per neuron.
 
 ```{code-cell} ipython3
 print(ridge.penalty_fn(params, strength=jnp.array([0.1, 0.1, 1.0, 1.0, 0.0]))(params))
