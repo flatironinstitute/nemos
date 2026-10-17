@@ -11,7 +11,7 @@ kernelspec:
 nemos_tags:
   model: [GLM, PopulationGLM]
   observation_model: [Poisson]
-  regularizer: [Ridge, Lasso, ElasticNet, GroupLasso]
+  regularizer: [Ridge]
   signal: [spike counts]
   topic: [regularization]
   data: simulated
@@ -48,29 +48,23 @@ warnings.filterwarnings(
 ```
 
 (finegrained_regularization)=
-# Setting Per-Parameter Regularization Strengths
+# Fine-Grained Regularization
 
-NeMoS allows for regularizing individual parameters with different regulariation strengths.
-By passing structures of regularization strengths that match the parameter structure, you can get fine control over how parameters are regularized.
-The [regularizers page](regularizers-overview) covers the regularizer classes themselves and the methods they expose.
+NeMoS allows for regularizing individual parameters with different regularization strengths. By passing a strength whose structure matches the parameters, you can penalize feature groups, single coefficients, or neurons differently. The [regularizers page](regularizers-finegrained-strengths) lists the structures each regularizer accepts; this guide sets them on a model.
 
+## Data with two feature groups
 
-## Traditional regularization: all parameters are regularized equally
-We will first generate some synthetic data with two feature groups:
 :::{note}
 We will store the features in a `dict`, but one can use any [JAX pytree](https://docs.jax.dev/en/latest/pytrees.html), take a look at [the background note on pytrees](pytrees_background) to find out what they are.
 :::
 
-
 ```{code-cell} ipython3
 import jax.numpy as jnp
-import matplotlib.pyplot as plt
 import numpy as np
 import nemos as nmo
 
 np.random.seed(123)
 n_samples = 500
-n_features = 7
 
 # random design matrix, containing two feature groups: f1 and f2
 X = dict(
@@ -90,17 +84,9 @@ spikes = np.random.poisson(rate)
 print(spikes.shape)
 ```
 
-Let's start with the traditional case where every parameter is regularized with the same strength.
-We'll fit a GLM with [`Ridge`](nemos.regularizer.Ridge) regression (this all works identically for [`Lasso`](nemos.regularizer.Lasso) regression):
-```{code-cell} ipython3
-glm = nmo.glm.GLM(regularizer="Ridge", regularizer_strength=0.1)
-glm.fit(X, spikes)
-```
+## One strength per feature group, or per coefficient
 
-In this case, the regularization strength of `0.1` is used for all 7 parameters (the intercept is not regularized).
-
-## Group-wise regularization: all parameters within a group are regularized equally
-If we want different regularization strengths for the two parameter groups, we can pass a dictionary matching the design matrix:
+A scalar `regularizer_strength` applies the same strength to all 7 coefficients (the intercept is not regularized). For one strength per feature group, pass a dictionary matching the design matrix:
 
 ```{code-cell} ipython3
 glm = nmo.glm.GLM(
@@ -110,84 +96,25 @@ glm = nmo.glm.GLM(
 glm.fit(X, spikes)
 ```
 
-## Parameter-wise regularization: every parameter has their own regularization strength
-If we want even finer control over regularization, we can pass arrays within the dictionary that match the design matrix:
+For one strength per coefficient, put an array on a leaf. Leaves can mix the two forms: here every coefficient of `f1` has its own strength, and the coefficients of `f2` share one.
 
 ```{code-cell} ipython3
 glm = nmo.glm.GLM(
     regularizer="Ridge",
     regularizer_strength=dict(
         f1=[0.1, 0.3, 0.3, 0.1, 1.0],
-        f2=[0.2, 0.1]
+        f2=0.2
     )
 )
 glm.fit(X, spikes)
 ```
 
-You can also mix different approaches, such as passing a single value for one group, and a list for the other:
-```{code-cell} ipython3
-glm = nmo.glm.GLM(
-    regularizer="Ridge",
-    regularizer_strength=dict(
-        f1=0.1,
-        f2=[0.2, 0.1]
-    )
-)
-glm.fit(X, spikes)
-```
+The same structures work with [`Lasso`](nemos.regularizer.Lasso). For [`ElasticNet`](nemos.regularizer.ElasticNet), which takes a strength and a ratio, and for [`GroupLasso`](nemos.regularizer.GroupLasso), which takes one strength per group, see the [regularizers page](regularizers-finegrained-strengths).
 
-## Special cases
-There are a couple special cases to keep in mind!
+## One strength per neuron
 
-### ElasticNet regularization
-[`ElasticNet`](nemos.regularizer.ElasticNet) regularization  combines L1 and L2 regularization, introducing a `ratio` parameter that determines the relative contribution of either.
-In the traditional case, you can pass the strength and ratio as a tuple:
+A [`PopulationGLM`](nemos.glm.PopulationGLM) fits one set of coefficients per neuron, and each leaf of the strength takes one entry per neuron along its last axis:
 
-```{code-cell} ipython3
-glm = nmo.glm.GLM(regularizer="ElasticNet", regularizer_strength=(1.0, 0.5))
-glm.fit(X, spikes)
-```
-
-However, if you want finer control, you can again pass a dictionary matching the parameter structure: this time one for the strenghts, and one for the ratios:
-```{code-cell} ipython3
-glm = nmo.glm.GLM(
-    regularizer="ElasticNet",
-    regularizer_strength=(
-        dict( # strength
-            f1=[0.1, 0.3, 0.3, 0.1, 1.0],
-            f2=[0.2, 0.1]
-        ),
-        dict( # ratio
-            f1=[0.5, 0.3, 0.5, 0.5, 0.5],
-            f2=[0.5, 0.4]
-        ),
-    )
-)
-glm.fit(X, spikes)
-```
-
-### GroupLasso regularization
-[`GroupLasso`](nemos.regularizer.GroupLasso) works like [`Lasso`](nemos.regularizer.Lasso), but it works on groups of features instead of individual features.
-It either keeps all features in a group, or shrinks the whole group to zero.
-
-Regularizing individual parameters differently in [`GroupLasso`](nemos.regularizer.GroupLasso) does not make sense.
-Instead, NeMoS allows for regularizing each group differently.
-Again, you pass a dictionary, but now matching the groups, instead of the parameters explicitly:
-
-```{code-cell} ipython3
-glm = nmo.glm.GLM(
-    regularizer="GroupLasso",
-    regularizer_strength=[0.1, 0.4],
-)
-glm.fit(X, spikes)
-```
-By default, [`GroupLasso`](nemos.regularizer.GroupLasso) generates masks that match the group stucture in the design matrix `X`.
-If you pass your own mask, you need to make sure the regularizer strength matches its structure.
-
-### PopulationGLM
-A [`PopulationGLM`](nemos.glm.PopulationGLM) models many neurons simultaneously.
-Internally, this means it will have a set of parameters per neuron.
-All regularization strategies above work for a [`PopulationGLM`](nemos.glm.PopulationGLM) as well:
 ```{code-cell} ipython3
 # we'll create a second neuron with twice the amount of spikes
 spikes = jnp.stack([spikes, spikes*2], axis=1)
@@ -200,5 +127,5 @@ glm = nmo.glm.PopulationGLM(
 )
 glm.fit(X, spikes)
 ```
-For every parameter of every feature group (5 for f1 and 2 for f1) we are now passing two regularization strengths, one for each neuron.
-It is a bit tedious, but: this model is fitting two neurons at the same time and regularizing the parameters for each neuron differently!
+
+For every coefficient (5 in `f1` and 2 in `f2`), two strengths are passed, one for each neuron.
