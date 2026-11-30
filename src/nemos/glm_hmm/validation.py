@@ -2,16 +2,19 @@
 
 from typing import Any, Callable, Optional, Tuple, Union
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 from jax.typing import DTypeLike
 
 from .._read_only_dict import ReadOnlyDict
 from ..base_validator import RegressorValidator
+from ..glm.params import FromGLMParams, ToGLMParams
 from ..glm.validation import GLMValidator
 from ..hmm.validation import HMMValidator
+from ..observation_models import Observations
 from ..typing import DESIGN_INPUT_TYPE
-from .params import GLMHMMParams, GLMHMMUserParams
+from .params import FromGLMHMMParams, GLMHMMParams, GLMHMMUserParams, ToGLMHMMParams
 
 
 class GLMHMMValidator(HMMValidator[GLMHMMUserParams, GLMHMMParams]):
@@ -62,6 +65,26 @@ class GLMHMMValidator(HMMValidator[GLMHMMUserParams, GLMHMMParams]):
     )
     to_model_params: Callable[[GLMHMMUserParams], GLMHMMParams] = None
     from_model_params: Callable[[GLMHMMParams], GLMHMMUserParams] = None
+
+    def with_observation_model(
+        self, observation_model: Observations
+    ) -> "GLMHMMValidator":
+        """Return a copy of the validator configured for the observation model parameters."""
+        return eqx.tree_at(
+            lambda x: (x.to_model_params, x.from_model_params, x.model_param_names),
+            self,
+            (
+                ToGLMHMMParams(ToGLMParams(observation_model.map_to)),
+                FromGLMHMMParams(FromGLMParams(observation_model.map_from)),
+                frozenset(
+                    {
+                        *self.__class__.model_param_names,
+                        *observation_model.extra_params.keys(),
+                    }
+                ),
+            ),
+            is_leaf=lambda x: x is None,
+        )
 
     def check_model_params_shape(self, params: GLMHMMUserParams) -> GLMHMMUserParams:
         """Check the length of the glm parameters state axis."""

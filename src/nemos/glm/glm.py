@@ -42,7 +42,7 @@ from .initialize_parameters import (
     initialize_constant_coef_matching_mean_rate,
     initialize_intercept_matching_mean_rate,
 )
-from .params import FromGLMParams, GLMParams, GLMUserParams, ToGLMParams
+from .params import GLMParams, GLMUserParams
 from .validation import (
     GLMValidator,
     PopulationGLMValidator,
@@ -131,47 +131,6 @@ def _glm_hessian_block(
         H = H.at[:-1, :-1].add(jnp.diag(lam))
 
     return H
-
-
-def update_validator_observation_dependent_configs(
-    observation_model: obs.Observations, validator: GLMValidator
-) -> GLMValidator:
-    """Set the validator observation dependent configs.
-
-    This convenience function sets the validator mappings between the user
-    provided parameter dictionary and the model parameter class, and the
-    specific parameter names.
-    """
-    commons = validator.__class__.model_param_names
-    return eqx.tree_at(
-        # selector
-        lambda x: (
-            x.to_model_params,
-            x.from_model_params,
-            x.model_param_names,
-        ),
-        # pytree
-        validator,
-        # replace
-        (
-            ToGLMParams(observation_model.map_to),
-            FromGLMParams(observation_model.map_from),
-            # model_param_names includes only the parameters that are fit
-            # separable parameters such has the scale of the gaussian, are
-            # estimated a posteriori and should not be listed here
-            frozenset(
-                {
-                    *commons,
-                    *[
-                        k
-                        for k, v in observation_model.extra_params.items()
-                        if not v.separable
-                    ],
-                }
-            ),
-        ),
-        is_leaf=lambda x: x is None,
-    )
 
 
 class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
@@ -716,8 +675,8 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
             self._observation_model = instantiate_observation_model(observation)
             self._validate_observation_class(self.observation_model)
             self._invalidate_solver()
-            self._validator = update_validator_observation_dependent_configs(
-                self._observation_model, self._validator
+            self._validator = self._validator.with_observation_model(
+                self._observation_model
             )
             return
         # check that the model has the required attributes
@@ -726,8 +685,8 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self._observation_model = observation
         self._validate_observation_class(self.observation_model)
         self._invalidate_solver()
-        self._validator = update_validator_observation_dependent_configs(
-            self._observation_model, self._validator
+        self._validator = self._validator.with_observation_model(
+            self._observation_model
         )
 
     def _check_is_fit(self, needs_obs_params: bool = True):

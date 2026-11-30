@@ -11,10 +11,11 @@ from numpy.typing import ArrayLike, NDArray
 from .. import validation
 from .._read_only_dict import ReadOnlyDict
 from ..base_validator import RegressorValidator
+from ..observation_models import Observations
 from ..pytrees import FeaturePytree
 from ..tree_utils import pytree_map_and_reduce, tree_astype
 from ..typing import DESIGN_INPUT_TYPE
-from .params import GLMParams, GLMUserParams
+from .params import FromGLMParams, GLMParams, GLMUserParams, ToGLMParams
 
 
 class GLMValidator(RegressorValidator[GLMUserParams, GLMParams]):
@@ -68,6 +69,31 @@ class GLMValidator(RegressorValidator[GLMUserParams, GLMParams]):
     )
     to_model_params: Callable[[GLMUserParams], GLMParams] = None
     from_model_params: Callable[[GLMParams], GLMUserParams] = None
+
+    def with_observation_model(self, observation_model: Observations) -> "GLMValidator":
+        """Return a copy of the validator configured for the observation model parameters."""
+        return eqx.tree_at(
+            lambda x: (x.to_model_params, x.from_model_params, x.model_param_names),
+            self,
+            (
+                ToGLMParams(observation_model.map_to),
+                FromGLMParams(observation_model.map_from),
+                # model_param_names includes only the parameters that are fit
+                # separable parameters such has the scale of the gaussian, are
+                # estimated a posteriori and should not be listed here
+                frozenset(
+                    {
+                        *self.__class__.model_param_names,
+                        *[
+                            k
+                            for k, v in observation_model.extra_params.items()
+                            if not v.separable
+                        ],
+                    }
+                ),
+            ),
+            is_leaf=lambda x: x is None,
+        )
 
     def validate_intercept_shape(
         self, params: GLMParams[jnp.ndarray | NDArray], **kwargs

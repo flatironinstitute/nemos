@@ -16,7 +16,7 @@ from numpy.typing import ArrayLike, NDArray
 from .. import observation_models as obs
 from .. import tree_utils
 from .._observation_model_builder import instantiate_observation_model
-from ..glm.params import FromGLMParams, GLMParams, ToGLMParams
+from ..glm.params import GLMParams
 from ..hmm.expectation_maximization import EMState, em_hmm, em_step
 from ..hmm.hmm import FORWARD_BACKWARD, BaseHMM
 from ..hmm.initialize_parameters import HMM_INITIALIZATION_FN_DICT, InitFunctionHMM
@@ -49,38 +49,9 @@ from .initialize_parameters import (
     kmeans_scale_init,
     setup_glm_hmm_initialization,
 )
-from .params import FromGLMHMMParams, GLMHMMParams, GLMHMMUserParams, ToGLMHMMParams
+from .params import GLMHMMParams, GLMHMMUserParams
 from .utils import compute_rate_per_state
 from .validation import GLMHMMValidator
-
-
-def update_validator_observation_dependent_configs(
-    observation_model: Observations, validator: GLMHMMValidator
-) -> GLMHMMValidator:
-    """Set the validator observation dependent configs.
-
-    This convenience function sets the validator mappings between the user
-    provided parameter dictionary and the model parameter class, and the
-    specific parameter names.
-    """
-    commons = validator.__class__.model_param_names
-    return eqx.tree_at(
-        # selector
-        lambda x: (
-            x.to_model_params,
-            x.from_model_params,
-            x.model_param_names,
-        ),
-        # pytree
-        validator,
-        # replace
-        (
-            ToGLMHMMParams(ToGLMParams(observation_model.map_to)),
-            FromGLMHMMParams(FromGLMParams(observation_model.map_from)),
-            frozenset({*commons, *observation_model.extra_params.keys()}),
-        ),
-        is_leaf=lambda x: x is None,
-    )
 
 
 class GLMHMM(
@@ -669,8 +640,8 @@ class GLMHMM(
         )
         if isinstance(observation, str):
             self._observation_model = instantiate_observation_model(observation)
-            self._validator = update_validator_observation_dependent_configs(
-                self._observation_model, self._validator
+            self._validator = self._validator.with_observation_model(
+                self._observation_model
             )
             state_keys = self._get_fit_state().keys()
             for key in self._observation_model.extra_params.keys():
@@ -684,8 +655,8 @@ class GLMHMM(
         # and that the attribute can be called
         obs.check_observation_model(observation)
         self._observation_model = observation
-        self._validator = update_validator_observation_dependent_configs(
-            self._observation_model, self._validator
+        self._validator = self._validator.with_observation_model(
+            self._observation_model
         )
         state_keys = self._get_fit_state().keys()
         for key in self._observation_model.extra_params.keys():
