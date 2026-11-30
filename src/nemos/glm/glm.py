@@ -182,21 +182,22 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
     the relationship between predictors and the response variable might be non-linear, and the residuals
     don't follow a normal distribution.
 
-    Below is a table of the default inverse link function for the availabe observation model.
+    Below is a table of the default inverse link function and the parameters, other than
+    ``"coef"`` and ``"intercept"``, for the available observation models.
 
-    +---------------------+---------------------------------+
-    | Observation Model   | Default Inverse Link Function   |
-    +=====================+=================================+
-    | Poisson             | :math:`e^x`                     |
-    +---------------------+---------------------------------+
-    | Gamma               | :math:`1/x`                     |
-    +---------------------+---------------------------------+
-    | Bernoulli           | :math:`1 / (1 + e^{-x})`        |
-    +---------------------+---------------------------------+
-    | NegativeBinomial    | :math:`e^x`                     |
-    +---------------------+---------------------------------+
-    | Gaussian            | :math:`x`                       |
-    +---------------------+---------------------------------+
+    +---------------------+---------------------------------+-----------------------+
+    | Observation Model   | Default Inverse Link Function   | Additional Parameters |
+    +=====================+=================================+=======================+
+    | Poisson             | :math:`e^x`                     |                       |
+    +---------------------+---------------------------------+-----------------------+
+    | Gamma               | :math:`1/x`                     |                       |
+    +---------------------+---------------------------------+-----------------------+
+    | Bernoulli           | :math:`1 / (1 + e^{-x})`        |                       |
+    +---------------------+---------------------------------+-----------------------+
+    | NegativeBinomial    | :math:`e^x`                     | ``"dispersion"``      |
+    +---------------------+---------------------------------+-----------------------+
+    | Gaussian            | :math:`x`                       |                       |
+    +---------------------+---------------------------------+-----------------------+
 
 
     Below is a table listing the default and available solvers for each regularizer.
@@ -1197,10 +1198,9 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
             Target neural activity arranged in a matrix, shape (n_time_bins, ).
         init_params :
             Dictionary of initial parameter values. The dictionary will always contain
-            ``"coef"`` and ``"intercept"``. Some observation models add addional
-            parameters, see the ``param_names`` attribute of the instantiated model.
-            TODO: add col to table of the obs model with the extra parameters.
-            Add page of docs discussing this.
+            ``"coef"`` and ``"intercept"``. Some observation models add additional
+            parameters, see the table in the class docstring or the ``param_names``
+            attribute of the instantiated model.
 
         Raises
         ------
@@ -2199,7 +2199,7 @@ class PopulationGLM(GLM):
     fix_params :
         Parameters to hold fixed during fitting, as a ``(coef, intercept)`` tuple with
         ``coef`` of shape ``(n_features, n_neurons)`` and ``intercept`` of shape
-        ``(n_neurons,)``. An array fixes that parameter at the value provided, ``None``
+        ``(n_neurons,)``. An array pins that parameter at the value provided, ``None``
         leaves it to be learned. When ``X`` is a pytree, ``coef`` mirrors its structure,
         its leaves have shape ``(n_features_in_leaf, n_neurons)``, and each leaf is
         pinned or learned on its own. Defaults to ``None``, which learns every parameter.

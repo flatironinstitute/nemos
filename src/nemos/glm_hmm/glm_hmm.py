@@ -100,21 +100,22 @@ class GLMHMM(
     are governed by a transition probability matrix. The model is fitted using the Expectation-Maximization
     (EM) algorithm.
 
-    Below is a table of the default inverse link function for the available observation models.
+    Below is a table of the default inverse link function and the parameters, other than
+    ``"coef"`` and ``"intercept"``, for the available observation models.
 
-    +---------------------+---------------------------------+
-    | Observation Model   | Default Inverse Link Function   |
-    +=====================+=================================+
-    | Poisson             | :math:`e^x`                     |
-    +---------------------+---------------------------------+
-    | Gamma               | :math:`1/x`                     |
-    +---------------------+---------------------------------+
-    | Bernoulli           | :math:`1 / (1 + e^{-x})`        |
-    +---------------------+---------------------------------+
-    | NegativeBinomial    | :math:`e^x`                     |
-    +---------------------+---------------------------------+
-    | Gaussian            | :math:`x`                       |
-    +---------------------+---------------------------------+
+    +---------------------+---------------------------------+-----------------------+
+    | Observation Model   | Default Inverse Link Function   | Additional Parameters |
+    +=====================+=================================+=======================+
+    | Poisson             | :math:`e^x`                     |                       |
+    +---------------------+---------------------------------+-----------------------+
+    | Gamma               | :math:`1/x`                     | ``"scale"``           |
+    +---------------------+---------------------------------+-----------------------+
+    | Bernoulli           | :math:`1 / (1 + e^{-x})`        |                       |
+    +---------------------+---------------------------------+-----------------------+
+    | NegativeBinomial    | :math:`e^x`                     | ``"dispersion"``      |
+    +---------------------+---------------------------------+-----------------------+
+    | Gaussian            | :math:`x`                       | ``"scale"``           |
+    +---------------------+---------------------------------+-----------------------+
 
     Below is a table listing the default and available solvers for each regularizer.
 

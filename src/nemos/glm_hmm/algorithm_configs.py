@@ -21,7 +21,7 @@ _ANALYTICAL_SCALE_UPDATE: dict[Type[Observations], Callable] = {
 
 
 def map_from(obs_params: dict | None, observation_model: Observations) -> dict:
-    """Convenience wrapping mapping wrapper."""
+    """Wrap of observation model's ``map_from`` always returning a dictionary."""
     if obs_params is None:
         return {}
     return {k: observation_model.map_from[k](p) for k, p in obs_params.items()}
@@ -239,19 +239,17 @@ def prepare_estep_log_likelihood(
             x, z, aggregate_sample_scores=lambda v: v, **s
         )
 
-    if has_no_extra_params(observation_model):
-        vmap_log_likelihood_per_sample = jax.vmap(
-            log_likelihood_per_sample,
-            in_axes=(None, state_axes, None),
-            out_axes=state_axes,
-        )
+    in_axes = (
+        (None, state_axes, None)
+        if has_no_extra_params(observation_model)
+        else (None, state_axes, state_axes)
+    )
 
-    else:
-        vmap_log_likelihood_per_sample = jax.vmap(
-            log_likelihood_per_sample,
-            in_axes=(None, state_axes, state_axes),
-            out_axes=state_axes,
-        )
+    vmap_log_likelihood_per_sample = jax.vmap(
+        log_likelihood_per_sample,
+        in_axes=in_axes,
+        out_axes=state_axes,
+    )
 
     def log_likelihood(params, X, y):
         rate = compute_rate_per_state(X, params, inverse_link_function)
