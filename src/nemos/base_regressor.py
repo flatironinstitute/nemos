@@ -1367,9 +1367,9 @@ class BaseRegressor(
         )
 
     @property
-    def param_names(self) -> list[str]:
+    def param_names(self) -> frozenset[str]:
         """List the names of the fitted parameters."""
-        return list(self._validator.model_param_names)
+        return self._validator.model_param_names
 
     def _get_param_dict(self) -> UserProvidedParamsT:
         return {name: getattr(self, name + "_", None) for name in self.param_names}

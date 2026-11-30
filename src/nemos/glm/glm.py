@@ -696,9 +696,9 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         (e.g. ``scale``, ``dispersion``) are required too.
         """
         obs_params = self._observation_model.extra_params
-        needed = [k for k in self.param_names if k not in obs_params]
+        needed = self.param_names.difference(obs_params)
         if needs_obs_params:
-            needed += list(obs_params)
+            needed = needed.union(obs_params)
         missing = [k + "_" for k in needed if getattr(self, k + "_", None) is None]
         if missing:
             raise NotFittedError(
