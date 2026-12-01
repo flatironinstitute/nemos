@@ -1,4 +1,8 @@
+import ast
+import importlib
 import inspect
+import pkgutil
+import sys
 import warnings
 from contextlib import nullcontext as does_not_raise
 
@@ -13,6 +17,7 @@ import statsmodels.api as sm
 from numba import njit
 
 import nemos as nmo
+from code_tree_utilities import attribute_writes, computed_name_writes
 
 # Import helpers from conftest
 from conftest import (
@@ -31,6 +36,12 @@ from nemos.glm.validation import (
 from nemos.glm_hmm.validation import GLMHMMValidator
 from nemos.solvers._fista import OptimistixNAG
 from nemos.solvers._optax_optimistix_solvers import OptimistixOptaxGradientDescent
+
+# Import every submodule so all nemos classes are registered before collection.
+# this is used to collect all classes that have an observation model present in
+# the package.
+for _, _modname, _ in pkgutil.walk_packages(nmo.__path__, prefix="nemos."):
+    importlib.import_module(_modname)
 
 MODEL_REGISTRY = {
     "GLM": nmo.glm.GLM,
@@ -1088,6 +1099,93 @@ class TestLinkFunctionModels:
             model_cls(
                 **DEFAULTS[model_cls.__name__], inverse_link_function=link_func_string
             )
+
+
+# private attribute -> public property whose setter is its only allowed writer
+PRIVATE_ATTR_SETTERS = {
+    "_observation_model": "observation_model",
+    "_inverse_link_function": "inverse_link_function",
+}
+# this only works if all modules are imported
+# as done above via importlib.
+# the loop filters for nemos classes in every
+# module, then checks that the class as a property
+# that is settable with the name being one of the values
+# of the dict above.
+# sorting is necessary for xdist parallelization
+NEMOS_CLASSES_WITH_SETTERS = sorted(
+    {
+        obj
+        for _modname in sys.modules.copy()
+        if _modname.startswith("nemos.")
+        for obj in vars(sys.modules[_modname]).values()
+        if inspect.isclass(obj)
+        and obj.__module__.startswith("nemos.")
+        and any(
+            isinstance(getattr(obj, name, None), property)
+            for name in PRIVATE_ATTR_SETTERS.values()
+        )
+    },
+    key=lambda c: c.__qualname__,
+)
+
+
+@pytest.mark.metatest
+@pytest.mark.parametrize("private_attr, public_name", PRIVATE_ATTR_SETTERS.items())
+@pytest.mark.parametrize(
+    "model_cls", NEMOS_CLASSES_WITH_SETTERS, ids=lambda c: c.__qualname__
+)
+def test_private_attr_written_only_by_its_setter(model_cls, private_attr, public_name):
+    """The private attribute is written only inside the setter of its public property."""
+    outside = [
+        f"{c.__name__}.{f.name}"
+        for c, f, _ in attribute_writes(model_cls, private_attr)
+        if f"{public_name}.setter" not in [ast.unparse(d) for d in f.decorator_list]
+    ]
+    assert not outside, (
+        f"{private_attr} is written outside the ``{public_name}`` setter in {outside}. "
+        f"Assign ``self.{public_name}`` instead, so the fit state and solver are invalidated."
+    )
+
+
+# (class, method) -> why its computed-name setattr/delattr cannot write a PRIVATE_ATTR_SETTERS key
+COMPUTED_NAME_WRITES_ALLOWED = {
+    (
+        "Base",
+        "set_params",
+    ): "sets public parameter names, which go through the property setters",
+    (
+        "BaseRegressor",
+        "_invalidate_fit_state",
+    ): "sets fit-state keys, which end with an underscore",
+    ("GLM", "_set_model_params"): "sets extra-parameter keys plus an underscore",
+    (
+        "GLM",
+        "observation_model",
+    ): "sets and deletes extra-parameter keys plus an underscore",
+    ("GLMHMM", "__init__"): "sets extra-parameter keys plus an underscore",
+    ("GLMHMM", "_set_model_params"): "sets extra-parameter keys plus an underscore",
+    (
+        "GLMHMM",
+        "observation_model",
+    ): "sets and deletes extra-parameter keys plus an underscore",
+}
+
+
+@pytest.mark.metatest
+def test_computed_name_writes_are_allowlisted():
+    """Every setattr/delattr with a computed attribute name is reviewed in COMPUTED_NAME_WRITES_ALLOWED."""
+    found = {
+        (c.__name__, f.name)
+        for model_cls in NEMOS_CLASSES_WITH_SETTERS
+        for c, f, _ in computed_name_writes(model_cls)
+    }
+    assert found == COMPUTED_NAME_WRITES_ALLOWED.keys(), (
+        f"Not reviewed: {sorted(found - COMPUTED_NAME_WRITES_ALLOWED.keys())}. "
+        f"No longer present: {sorted(COMPUTED_NAME_WRITES_ALLOWED.keys() - found)}. "
+        f"Check that a new site cannot write any of {list(PRIVATE_ATTR_SETTERS)}, "
+        "then add it to COMPUTED_NAME_WRITES_ALLOWED with the reason."
+    )
 
 
 @pytest.mark.parametrize(
