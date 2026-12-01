@@ -633,9 +633,12 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         ValueError
             If a callable is non-differentiable or returns an unsupported type.
         """
-        self._inverse_link_function = resolve_inverse_link_function(
+        new = resolve_inverse_link_function(
             inverse_link_function, self._observation_model
         )
+        if new is getattr(self, "_inverse_link_function", None):
+            return
+        self._inverse_link_function = new
         self._invalidate_fit_state()
         self._invalidate_solver()
 

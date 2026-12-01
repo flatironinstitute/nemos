@@ -1277,6 +1277,24 @@ class TestFitStateResetOnSwitch:
         assert model._get_fit_state() == expected
         assert model._solver is None
 
+    @pytest.mark.parametrize(
+        "init_link, get_new_link",
+        [
+            (None, lambda model: None),
+            (None, lambda model: model.inverse_link_function),
+            ("softplus", lambda model: "softplus"),
+        ],
+        ids=["default-None", "default-current", "softplus-softplus"],
+    )
+    @pytest.mark.parametrize("model_name", MODEL_WITH_LINK_FUNCTION_REGISTRY)
+    def test_same_link_keeps_fit_state(self, model_name, init_link, get_new_link):
+        """Setting a link that resolves to the current one keeps the fit state and the solver."""
+        model = _fake_fitted_model(model_name, inverse_link_function=init_link)
+        state = model._get_fit_state()
+        model.inverse_link_function = get_new_link(model)
+        assert model._get_fit_state() == state
+        assert model._solver == "solver"
+
 
 @pytest.mark.parametrize(
     "instantiate_base_regressor_subclass",
