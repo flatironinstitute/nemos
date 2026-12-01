@@ -73,7 +73,7 @@ null_scale = gamma.estimate_scale(
     y_gamma, null_rate_gamma, dof_resid=y_gamma.shape[0] - 1
 )
 
-ll_null_gamma = gamma.log_likelihood(y_gamma, null_rate_gamma, null_scale)
+ll_null_gamma = gamma.log_likelihood(y_gamma, null_rate_gamma, scale=null_scale)
 
 print("null log-likelihood:", ll_null_gamma)
 ```
