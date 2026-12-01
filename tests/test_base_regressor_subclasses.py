@@ -1,6 +1,7 @@
 import ast
 import importlib
 import inspect
+import itertools
 import pkgutil
 import sys
 import warnings
@@ -21,12 +22,14 @@ from code_tree_utilities import attribute_writes, computed_name_writes
 
 # Import helpers from conftest
 from conftest import (
+    AVAILABLE_OBSERVATION_MODELS,
     OBSERVATION_PER_MODEL,
     MockRegressor,
     _base_regressor_subclass_id,
     is_population_model,
 )
 from nemos._inverse_link_function_builder import LINK_NAME_TO_FUNC
+from nemos._observation_model_builder import instantiate_observation_model
 from nemos.glm.validation import (
     ClassifierGLMValidator,
     GLMValidator,
@@ -1186,6 +1189,93 @@ def test_computed_name_writes_are_allowlisted():
         f"Check that a new site cannot write any of {list(PRIVATE_ATTR_SETTERS)}, "
         "then add it to COMPUTED_NAME_WRITES_ALLOWED with the reason."
     )
+
+
+def _allowed_observation_models(model_cls):
+    """Observation models accepted by ``model_cls``."""
+    invalid = getattr(model_cls, "_invalid_observation_types", ())
+    return [
+        o
+        for o in AVAILABLE_OBSERVATION_MODELS
+        if not isinstance(instantiate_observation_model(o), invalid)
+    ]
+
+
+def _fake_fitted_model(model_name, **kwargs):
+    """Model with every fit-state attribute and the solver set to a non-None placeholder."""
+    model = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name](
+        **DEFAULTS[model_name], **kwargs
+    )
+    for key in model._get_fit_state():
+        setattr(model, key, 1.0)
+    model._solver = "solver"
+    return model
+
+
+OBS_MODEL_SWITCH_ROUTES = {
+    "string": lambda model, o: setattr(model, "observation_model", o),
+    "instance": lambda model, o: setattr(
+        model, "observation_model", instantiate_observation_model(o)
+    ),
+    "set_params": lambda model, o: model.set_params(observation_model=o),
+}
+MODELS_WITH_OBS_MODEL_PARAM = [
+    name
+    for name in MODEL_REGISTRY
+    if "observation_model" in HARD_CODED_GET_PARAMS_KEYS[name]
+]
+
+
+class TestFitStateResetOnSwitch:
+    @pytest.mark.parametrize("route", OBS_MODEL_SWITCH_ROUTES)
+    @pytest.mark.parametrize(
+        "model_name, old_obs, new_obs",
+        [
+            (name, old, new)
+            for name in MODELS_WITH_OBS_MODEL_PARAM
+            for old, new in itertools.permutations(
+                _allowed_observation_models(MODEL_REGISTRY[name]), 2
+            )
+        ],
+    )
+    def test_observation_model_switch_resets_fit_state(
+        self, model_name, old_obs, new_obs, route
+    ):
+        """Switching observation model resets the fit state to that of a new model and invalidates the solver."""
+        model = _fake_fitted_model(model_name, observation_model=old_obs)
+        OBS_MODEL_SWITCH_ROUTES[route](model, new_obs)
+        expected = MODEL_REGISTRY[model_name](
+            **DEFAULTS[model_name], observation_model=new_obs
+        )._get_fit_state()
+        assert model._get_fit_state() == expected
+        assert model._solver is None
+
+    @pytest.mark.parametrize(
+        "model_name, obs",
+        [
+            (name, o)
+            for name in MODELS_WITH_OBS_MODEL_PARAM
+            for o in _allowed_observation_models(MODEL_REGISTRY[name])
+        ],
+    )
+    def test_same_observation_model_type_keeps_fit_state(self, model_name, obs):
+        """Setting a new instance of the same observation model type keeps the fit state and the solver."""
+        model = _fake_fitted_model(model_name, observation_model=obs)
+        state = model._get_fit_state()
+        model.observation_model = instantiate_observation_model(obs)
+        assert model._get_fit_state() == state
+        assert model._solver == "solver"
+
+    @pytest.mark.parametrize("model_name", MODEL_WITH_LINK_FUNCTION_REGISTRY)
+    def test_link_switch_resets_fit_state(self, model_name):
+        """Switching the inverse link resets the fit state to that of a new model and invalidates the solver."""
+        model = _fake_fitted_model(model_name)
+        model.inverse_link_function = "softplus"
+        expected = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name](
+            **DEFAULTS[model_name]
+        )._get_fit_state()
+        assert model._get_fit_state() == expected
+        assert model._solver is None
 
 
 @pytest.mark.parametrize(
