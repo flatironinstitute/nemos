@@ -13,7 +13,7 @@ kernelspec:
 (glm-classifier)=
 # Classifier GLM
 
-[`ClassifierGLM`](nemos.glm.ClassifierGLM) predicts a discrete label for each sample. It uses a softmax inverse link. It takes the arguments of the [single neuron GLM](glm-single-neuron), and you configure it the same way. The observation model is [`CategoricalObservations`](nemos.observation_models.CategoricalObservations) and the inverse link is `log_softmax`. NeMoS sets both for you. This page covers only the differences: the number of classes, the class labels, and the identifiability of the parameters.
+[`ClassifierGLM`](nemos.glm.ClassifierGLM) predicts a discrete label for each sample. It takes the arguments of the [single neuron GLM](glm-single-neuron), and you configure it the same way. The observation model is [`CategoricalObservations`](nemos.observation_models.CategoricalObservations) and the inverse link is `log_softmax`. NeMoS sets both for you. Three topics are specific to the classifier: the number of classes, the class labels, and the identifiability of the parameters.
 
 ```{image} ../../../assets/classifier_glm.svg
 :alt: ClassifierGLM. It maps X through a weight matrix W, one column per class, then a softmax gives the class probabilities P, and the argmax gives one label per sample.

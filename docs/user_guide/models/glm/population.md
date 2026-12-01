@@ -42,7 +42,7 @@ warnings.filterwarnings(
 (glm-population)=
 # Population GLM
 
-[`PopulationGLM`](nemos.glm.PopulationGLM) fits a GLM to every neuron of a population at once. It takes the same arguments and has the same methods as the [single neuron GLM](glm-single-neuron). This page covers only the differences:
+[`PopulationGLM`](nemos.glm.PopulationGLM) fits a GLM to every neuron of a population at once. It takes the same arguments and has the same methods as the [single neuron GLM](glm-single-neuron). It differs from the single neuron GLM in three ways:
 
 - `y` has one column per neuron.
 - Every parameter has an additional last axis for the neurons.
