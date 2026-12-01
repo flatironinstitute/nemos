@@ -420,7 +420,7 @@ for obs in ["Poisson", "Gamma", "NegativeBinomial"]:
     print(f"{obs}: {sorted(nmo.glm.GLM(obs).param_names)}")
 ```
 
-The fit stores each extra parameter in an attribute with a trailing underscore: `scale_` for the Gaussian and Gamma, `dispersion_` for the Negative Binomial.
+The fit stores each extra parameter in an attribute with a trailing underscore: `scale_` for the Gaussian and Gamma, `dispersion_` for the Negative Binomial. Poisson and Bernoulli models have no such attribute.
 
 ```{code-cell} ipython3
 # counts drawn from a Negative Binomial GLM with dispersion 0.5
@@ -470,7 +470,9 @@ The inverse link function maps the linear term to the mean of the observation mo
 | `Gamma` | `one_over_x` | `jnp.exp`, `one_over_x` |
 | `Gaussian` | `identity` | `identity` |
 | `Bernoulli` | `logistic` | `logistic`, `expit` |
-| `NegativeBinomial` | `jnp.exp` | `jnp.exp` |
+| `NegativeBinomial` | `jnp.exp` | `jnp.exp`[^nb-convex] |
+
+[^nb-convex]: With a fixed `dispersion`. The default fit estimates `dispersion` jointly and is not convex, see [Negative Binomial dispersion](glm-nb-dispersion).
 
 :::{admonition} Convexity depends on the pair
 :class: warning
