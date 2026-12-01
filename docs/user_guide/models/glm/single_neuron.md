@@ -223,15 +223,23 @@ The fit stores the estimated quantities as attributes with a trailing underscore
 ```{code-cell} ipython3
 print(f"coef_:       {model.coef_.shape}")
 print(f"intercept_:  {model.intercept_.shape}")
-print(f"scale_:      {model.scale_}")
 print(f"dof_resid_:  {model.dof_resid_}")
 ```
 
 - `coef_`: one weight per column of the design matrix, on the scale of the linear term.
 - `intercept_`: the baseline, on the scale of the linear term.
-- `scale_`: the estimated dispersion.
 - `dof_resid_`: the residual degrees of freedom.
 - `solver_state_`: the state of the solver at the end of the fit.
+
+Observation models with an extra parameter add one attribute for it, see [Extra parameters of the distribution](glm-extra-params). Setting a different observation model or inverse link resets every fitted attribute to `None`.
+
+```{code-cell} ipython3
+import copy
+
+model_softplus = copy.deepcopy(model)
+model_softplus.inverse_link_function = "softplus"
+print(f"coef_: {model_softplus.coef_}")
+```
 
 #### NaN treatment
 
