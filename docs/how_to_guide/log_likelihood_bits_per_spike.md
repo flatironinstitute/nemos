@@ -43,7 +43,7 @@ model = nmo.glm.GLM().fit(X, y)
 ```{code-cell} ipython3
 ll_model = model.score(X, y, aggregate_sample_scores=jnp.sum)
 ll_null = model.observation_model.log_likelihood(
-    y, jnp.full_like(y, y.mean()), model.scale_, aggregate_sample_scores=jnp.sum
+    y, jnp.full_like(y, y.mean()), aggregate_sample_scores=jnp.sum
 )
 ```
 

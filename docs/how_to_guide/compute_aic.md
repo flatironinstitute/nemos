@@ -84,7 +84,7 @@ print("model.scale_:", model.scale_)
 The scale enters the log-likelihood, so it has to be passed explicitly when scoring from the observation model.
 
 ```{code-cell} ipython3
-ll = obs.log_likelihood(y, rate, scale, aggregate_sample_scores=jnp.sum)
+ll = obs.log_likelihood(y, rate, scale=scale, aggregate_sample_scores=jnp.sum)
 
 print("observation model:", ll)
 print("model.score:", model.score(X, y, aggregate_sample_scores=jnp.sum))
