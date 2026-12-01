@@ -328,7 +328,7 @@ A group that contains several neurons, like the two groups above, couples the fi
 ```{code-cell} ipython3
 # hold one intercept per neuron, learn the weights
 model_fixed = nmo.glm.PopulationGLM(
-    fix_params=(None, np.array([0.5, 1.0]))
+    fix_params={"intercept": np.array([0.5, 1.0])}
 ).fit(X, y)
 
 print(f"intercept_: {model_fixed.intercept_}")
@@ -338,7 +338,7 @@ If `X` is a PyTree, you can fix or learn each leaf of `coef` separately. The cho
 
 ```{code-cell} ipython3
 # hold the coupling weights of every neuron at zero, learn the stimulus ones
-fixed = ({"stimulus": None, "coupling": np.zeros((4, n_neurons))}, None)
+fixed = {"coef": {"stimulus": None, "coupling": np.zeros((4, n_neurons))}}
 
 model_fixed = nmo.glm.PopulationGLM(fix_params=fixed).fit(X_dict, y)
 
