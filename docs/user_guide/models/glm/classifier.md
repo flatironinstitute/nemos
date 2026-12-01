@@ -389,19 +389,16 @@ print(f"dof_resid_: {no_intercept.dof_resid_}")
 
 ### Fix parameter values
 
-`fix_params` keeps any leaf of the parameters at a value that you choose. The parameters are a `(coef, intercept)` tuple. If `X` is a PyTree, `coef` is also a PyTree. Thus, you can fix these leaves:
+`fix_params` keeps parameters at values that you choose. Give a dict that maps the name of each parameter to fix, `coef` or `intercept`, to its value, with the class axis last. The fit learns the parameters that are not in the dict.
 
-- the intercept,
-- each leaf of `coef`.
-
-For a leaf to fix, give its array of values, with the class axis last. For a leaf to learn, give `None` as a placeholder.
+If `X` is a PyTree, `coef` is also a PyTree, and you can fix each of its leaves separately. Give the array of values for a leaf to fix, and `None` for a leaf to learn.
 
 #### Fix a value for the intercept
 
 ```{code-cell} ipython3
 # hold one intercept per class, learn the weights
 model_fixed = nmo.glm.ClassifierGLM(
-    classes=n_classes, fix_params=(None, np.zeros(n_classes))
+    classes=n_classes, fix_params={"intercept": np.zeros(n_classes)}
 ).fit(X, labels)
 
 print(f"intercept_: {model_fixed.intercept_}")
@@ -412,7 +409,7 @@ print(f"intercept_: {model_fixed.intercept_}")
 ```{code-cell} ipython3
 # hold all the weights at zero, learn the intercepts
 model_fixed = nmo.glm.ClassifierGLM(
-    classes=n_classes, fix_params=(np.zeros((X.shape[1], n_classes)), None)
+    classes=n_classes, fix_params={"coef": np.zeros((X.shape[1], n_classes))}
 ).fit(X, labels)
 
 print(f"coef_:      {model_fixed.coef_[:1]}")
@@ -425,7 +422,7 @@ If `X` is a PyTree, you can fix or learn each leaf of `coef` separately. The cho
 
 ```{code-cell} ipython3
 # hold the history weights of every class at zero, learn the stimulus ones
-fixed = ({"stimulus": None, "history": np.zeros((12, n_classes))}, None)
+fixed = {"coef": {"stimulus": None, "history": np.zeros((12, n_classes))}}
 
 model_fixed = nmo.glm.ClassifierGLM(classes=n_classes, fix_params=fixed).fit(X_dict, labels)
 
@@ -438,7 +435,7 @@ An intercept set with `fix_params` has priority over `fit_intercept`. With both 
 
 ```{code-cell} ipython3
 both = nmo.glm.ClassifierGLM(
-    classes=n_classes, fit_intercept=False, fix_params=(None, np.array([0.5, 1.0, -0.5]))
+    classes=n_classes, fit_intercept=False, fix_params={"intercept": np.array([0.5, 1.0, -0.5])}
 ).fit(X, labels)
 both.intercept_
 ```
@@ -475,10 +472,10 @@ model.coef_.sum(axis=-1)[:4]
 But `intercept_` can still shift. If the starting intercept is shifted by a constant, the fit returns the same shift in `intercept_`. The coefficients and the probabilities do not change.
 
 ```{code-cell} ipython3
-coef, intercept = model.initialize_params(X, labels)
+params = model.initialize_params(X, labels)
 
 shifted = nmo.glm.ClassifierGLM(classes=n_classes).fit(
-    X, labels, init_params=(coef, intercept + 5.0)
+    X, labels, init_params={**params, "intercept": params["intercept"] + 5.0}
 )
 
 print(f"intercept_:         {model.intercept_}")
