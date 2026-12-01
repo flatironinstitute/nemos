@@ -480,14 +480,6 @@ The inverse link function maps the linear term to the mean of the observation mo
 `jax.nn.softplus` is safe for a Poisson GLM, but it makes the Negative Binomial log-likelihood non-convex. NeMoS does not reject such a model. The fit runs, but it converges to a local optimum that depends on the starting point. Also, the solver can no longer rely on a positive semi-definite curvature. NeMoS treats a link that is not in the table the same way.
 :::
 
-```{code-cell} ipython3
-# convex
-nmo.glm.GLM("Poisson", inverse_link_function=jax.nn.softplus)
-
-# not convex
-nmo.glm.GLM("NegativeBinomial", inverse_link_function=jax.nn.softplus)
-```
-
 (glm-regularizers)=
 ### Regularizers
 
