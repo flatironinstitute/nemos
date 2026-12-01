@@ -72,11 +72,11 @@ model = nmo.glm.GLM()
 
 with warnings.catch_warnings(record=True) as caught:
     warnings.simplefilter("always")
-    coef, intercept = model.initialize_params(X, y_silent)
+    params = model.initialize_params(X, y_silent)
 
 print(f"warning: {caught[0].message}")
-print(f"initial coefficients: {coef}")
-print(f"initial intercept: {intercept}")
+print(f"initial coefficients: {params['coef']}")
+print(f"initial intercept: {params['intercept']}")
 ```
 
 The intercept is finite and close to $\log\left(\frac{1}{2n}\right)$, i.e. the log of a very small firing rate:
@@ -95,7 +95,7 @@ pop_model = nmo.glm.PopulationGLM()
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
-    _, pop_intercept = pop_model.initialize_params(X, y_pop)
+    pop_intercept = pop_model.initialize_params(X, y_pop)["intercept"]
 
 print(pop_intercept)
 ```
