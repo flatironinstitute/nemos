@@ -89,7 +89,7 @@ $$
 
 The mean determines $\theta$ through the first identity, so the variance can be expressed as a function of the mean alone, $\operatorname{var}(Y) = V(\mu)/a(\phi)$, with $V = k'' \circ (k')^{-1}$ the variance function.
 
-Both identities follow from differentiating the integral of the density under the parameter; the argument is worked out in Chapter 3 of [An Introduction to Generalized Linear Models](https://www.routledge.com/An-Introduction-to-Generalized-Linear-Models/Dobson-Barnett/p/book/9781138741515) by Dobson and Barnett, under "Properties of distributions in the exponential family".
+Both identities follow from differentiating the integral of the density under the parameter; the argument is worked out in Chapter 3, "Properties of distributions in the exponential family", of [Dobson & Barnett (2018)](#ref-dobson-barnett-2018).
 
 ### The parametrization used here
 
@@ -386,3 +386,8 @@ You can also pass an instance, which is the way to use an observation model that
 model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
 model.observation_model
 ```
+
+## References
+
+(ref-dobson-barnett-2018)=
+Dobson, A. J., & Barnett, A. G. (2018). *An introduction to generalized linear models* (4th ed.). Chapman and Hall/CRC. https://www.routledge.com/An-Introduction-to-Generalized-Linear-Models/Dobson-Barnett/p/book/9781138741515
