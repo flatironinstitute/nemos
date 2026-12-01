@@ -547,7 +547,7 @@ print(f"dof_resid_: {no_intercept.dof_resid_}")
 
 ### Fix parameter values
 
-`fix_params` keeps parameters at values that you choose. Give a dict that maps the name of each parameter to fix to its value: `coef`, `intercept`, or an extra parameter of the observation model, such as the Negative Binomial `dispersion` (see [Negative Binomial dispersion](glm-nb-dispersion)). The fit learns the parameters that are not in the dict.
+`fix_params` keeps parameters at values that you choose. Give a dict that maps the name of each parameter to fix to its value. The names are those in [`param_names`](nemos.glm.GLM.param_names): `coef`, `intercept`, and the extra parameters that the fit estimates jointly, such as the Negative Binomial `dispersion` (see [Negative Binomial dispersion](glm-nb-dispersion)). The fit learns the parameters that are not in the dict.
 
 If `X` is a PyTree, `coef` is also a PyTree, and you can fix each of its leaves separately. Give the array of values for a leaf to fix, and `None` for a leaf to learn.
 
