@@ -95,16 +95,7 @@ Both identities follow from differentiating the integral of the density under th
 
 Every method below takes the mean of the distribution as its `predicted_rate` argument, named after the spike-count case where $\mu$ is a firing rate. To map back to the textbook parametrization, recover the canonical parameter by inverting $\mu = k'(\theta)$.
 
-The families with an extra parameter take it as a keyword argument: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The `extra_params` attribute maps the name of each extra parameter to its description: the range of valid values, the default, and whether it is separable, that is, whether the mean that maximizes the likelihood is the same for every value of the parameter.
-
-```{code-cell} ipython3
-from nemos.observation_models import NegativeBinomialObservations
-
-# read-only dict, maps each extra parameter name to its meta information
-extra_params = NegativeBinomialObservations().extra_params
-
-extra_params["dispersion"]
-```
+The families with an extra parameter take it as a keyword argument: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The class attribute [`extra_params`](obs-extra-params) describes them.
 
 Any model that produces a predicted mean can use these objects, however that mean was obtained.
 
@@ -332,7 +323,21 @@ print(mcfadden, cohen)
 
 ## Class attributes
 
-`rate_range` and `glm_convexity_preserving_links` are class attributes: their value depends only on the observation model class.
+`extra_params`, `rate_range` and `glm_convexity_preserving_links` are class attributes: their value depends only on the observation model class.
+
+(obs-extra-params)=
+### `extra_params`
+
+The extra parameters of the family, other than the mean. The attribute maps the name of each extra parameter to its description: the range of valid values, the default, and whether it is separable, that is, whether the mean that maximizes the likelihood is the same for every value of the parameter. The Poisson, the Bernoulli and the Categorical have none.
+
+```{code-cell} ipython3
+from nemos.observation_models import NegativeBinomialObservations
+
+# read-only dict, maps each extra parameter name to its meta information
+extra_params = NegativeBinomialObservations().extra_params
+
+extra_params["dispersion"]
+```
 
 ### `rate_range`
 
@@ -362,7 +367,7 @@ print("Poisson:          ", [f.__name__ for f in poisson.glm_convexity_preservin
 print("NegativeBinomial: ", [f.__name__ for f in nb.glm_convexity_preserving_links])
 ```
 
-The Poisson keeps convexity with either one. The Negative Binomial keeps it only with `exp`, and `softplus` loses it.
+The Poisson keeps convexity with either one. The Negative Binomial, for a fixed `dispersion`, keeps it only with `exp`, and `softplus` loses it.
 
 ## Observation models as model attributes
 
