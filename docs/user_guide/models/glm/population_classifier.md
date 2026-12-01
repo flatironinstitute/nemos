@@ -297,12 +297,12 @@ print(f"dof_resid_: {no_intercept.dof_resid_}")
 
 ### Fix parameter values
 
-`fix_params` keeps the intercept at a value that you choose. It has the shape of `intercept_`, one value for each neuron and class. Give `None` for the leaf to learn.
+`fix_params` keeps the intercept at a value that you choose. Give it as `{"intercept": value}`, with the shape of `intercept_`: one value for each neuron and class.
 
 ```{code-cell} ipython3
 # hold every intercept at zero, learn the weights
 model_fixed = nmo.glm.ClassifierPopulationGLM(
-    classes=n_classes, fix_params=(None, np.zeros((n_neurons, n_classes)))
+    classes=n_classes, fix_params={"intercept": np.zeros((n_neurons, n_classes))}
 ).fit(X, labels)
 
 model_fixed.intercept_
