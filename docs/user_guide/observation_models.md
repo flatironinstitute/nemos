@@ -93,7 +93,18 @@ Both identities follow from differentiating the integral of the density under th
 
 ### The parametrization used here
 
-Every method below takes the mean and the scale of the distribution as its `predicted_rate` and `scale` arguments, with `predicted_rate` named after the spike-count case where $\mu$ is a firing rate. To map back to the textbook parametrization, recover the canonical parameter by inverting $\mu = k'(\theta)$.
+Every method below takes the mean of the distribution as its `predicted_rate` argument, named after the spike-count case where $\mu$ is a firing rate. To map back to the textbook parametrization, recover the canonical parameter by inverting $\mu = k'(\theta)$.
+
+The families with an extra parameter take it as a keyword argument: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The `extra_params` attribute maps the name of each extra parameter to its description: the range of valid values, the default, and whether it is separable, that is, whether the mean that maximizes the likelihood is the same for every value of the parameter.
+
+```{code-cell} ipython3
+from nemos.observation_models import NegativeBinomialObservations
+
+# read-only dict, maps each extra parameter name to its meta information
+extra_params = NegativeBinomialObservations().extra_params
+
+extra_params["dispersion"]
+```
 
 Any model that produces a predicted mean can use these objects, however that mean was obtained.
 
@@ -129,7 +140,7 @@ $$
 \ell(y; \mu) = y \log\mu - \mu - \log(y!)
 $$
 
-`predicted_rate` is $\mu$, the rate. The Poisson log-likelihood depends only on $\mu$, and `scale` is fixed to 1 by convention.
+`predicted_rate` is $\mu$, the rate. The Poisson log-likelihood depends only on $\mu$, and the methods take no extra parameter.
 :::
 
 :::{tab-item} Negative Binomial
@@ -138,7 +149,7 @@ $$
 \ell(y; \mu, r) = \log\Gamma(y + r) - \log\Gamma(y + 1) - \log\Gamma(r) + y \log\frac{\mu}{\mu + r} + r \log\frac{r}{\mu + r}
 $$
 
-`predicted_rate` is $\mu$, the mean, and $r$ is the shape, the reciprocal of the `dispersion` set at initialization. The variance is $\mu + \mu^2/r$. `scale` is fixed to 1.
+`predicted_rate` is $\mu$, the mean, and $r$ is the shape, the reciprocal of the `dispersion` argument. The variance is $\mu + \mu^2/r$.
 :::
 
 :::{tab-item} Gamma
@@ -167,7 +178,7 @@ $$
 \ell(y; \mu) = y \log\mu + (1 - y)\log(1 - \mu)
 $$
 
-`predicted_rate` is $\mu$, the success probability. The Bernoulli log-likelihood depends only on $\mu$, and `scale` is fixed to 1 by convention.
+`predicted_rate` is $\mu$, the success probability. The Bernoulli log-likelihood depends only on $\mu$, and the methods take no extra parameter.
 :::
 
 :::{tab-item} Categorical
@@ -178,23 +189,24 @@ $$
 \ell(y; \mu) = \sum_{k=1}^{K} y_k \log \mu_k
 $$
 
-`predicted_rate` is $\log \mu_k$, one log-probability per label. The Categorical log-likelihood depends only on $\log \mu_k$, and `scale` is fixed to 1 by convention.
+`predicted_rate` is $\log \mu_k$, one log-probability per label. The Categorical log-likelihood depends only on $\log \mu_k$, and the methods take no extra parameter.
 
 Since $y$ is one-hot encoded, multiplying $[\log\mu_1, \ldots, \log\mu_K]$ elementwise by $[y_1, \ldots, y_K]$ keeps only the entry of the label that occurred, and zeroes the rest. The log-likelihood of a sample is therefore the log-probability of the observed label. The likelihood needs only $\log\mu_k$, so `predicted_rate` is $\log\mu_k$. Computing a small $\mu_k$ first and then taking its logarithm loses precision.
 :::
 
 ::::
 
+(nb-dispersion-not-scale)=
 :::{dropdown} Why the Negative Binomial dispersion is not a scale
 :color: info
 :icon: info
 
-The Negative Binomial variance is $\mu + \mu^2/r$, with $r$ the shape, the reciprocal of the dispersion. A scale would have to let the variance be written as $V(\mu)/a(r)$, with one variance function $V$ shared by every $r$. That cannot be done here, so unless $r$ is fixed the Negative Binomial does not conform to the exponential family, which is why it is set at construction rather than passed to the methods.
+The Negative Binomial variance is $\mu + \mu^2/r$, with $r$ the shape, the reciprocal of the dispersion. A scale would have to let the variance be written as $V(\mu)/a(r)$, with one variance function $V$ shared by every $r$. That cannot be done here, so unless $r$ is fixed the Negative Binomial does not conform to the exponential family.
 :::
 
 ## Initialization
 
-Most observation models take no argument at initialization.
+Observation models take no argument at initialization.
 
 ```{code-cell} ipython3
 import nemos as nmo
@@ -206,15 +218,7 @@ print(poisson)
 print(gamma)
 ```
 
-The only exception is `NegativeBinomialObservations`, which takes a `dispersion`. The variance of the distribution is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
-
-```{code-cell} ipython3
-neg_binomial = nmo.observation_models.NegativeBinomialObservations(dispersion=4.0)
-
-neg_binomial
-```
-
-The value is exposed as a read-only property, so it cannot be changed after construction.
+The Negative Binomial `dispersion` is an argument of the methods, like the Gamma `scale`. The variance of the distribution is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
 
 ## Methods
 
@@ -283,7 +287,7 @@ The Poisson has no scale to estimate: it is fixed at 1 by the family, and the me
 poisson.estimate_scale(y, predicted_rate, dof_resid=dof_resid)
 ```
 
-The Bernoulli, the Categorical and the Negative Binomial behave the same way, and the Gaussian is estimated like the Gamma. The Negative Binomial `dispersion` is a separate parameter, and is not estimated either.
+The Bernoulli, the Categorical and the Negative Binomial behave the same way, and the Gaussian is estimated like the Gamma. `estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial dispersion is not a scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
 
 ### Sampling
 
@@ -376,11 +380,9 @@ and instantiates the object internally, so the attribute is the object itself an
 type(model.observation_model)
 ```
 
-Passing an instance instead is what you need when the family has a parameter to set, which among the families above is the Negative Binomial dispersion.
+You can also pass an instance, which is the way to use an observation model that you implement yourself.
 
 ```{code-cell} ipython3
-obs = nmo.observation_models.NegativeBinomialObservations(dispersion=2.0)
-
-model = nmo.glm.GLM(observation_model=obs)
+model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
 model.observation_model
 ```
