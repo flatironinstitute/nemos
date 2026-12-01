@@ -4,6 +4,7 @@ import jax
 import jax.numpy as jnp
 
 from ..basis import BSplineEval
+from ..observation_models import NegativeBinomialObservations
 
 
 def _tuned_rnd(
@@ -36,6 +37,22 @@ def tuned_poisson(
         jax.random.poisson,
         lambda x: 10 * jnp.exp(x),
         random_key=random_key,
+        n_neurons=n_neurons,
+        sample_shape=(n_samples,),
+    )
+
+
+def tuned_negative_binomial(
+    random_key=jax.random.PRNGKey(0),
+    n_neurons: int = 1,
+    n_samples: int = 100,
+    dispersion: float = 0.5,
+):
+    return _tuned_rnd(
+        NegativeBinomialObservations().sample_generator,
+        lambda x: 10 * jnp.exp(x),
+        random_key,
+        dispersion,
         n_neurons=n_neurons,
         sample_shape=(n_samples,),
     )

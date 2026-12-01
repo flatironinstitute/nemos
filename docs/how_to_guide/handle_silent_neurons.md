@@ -8,6 +8,13 @@ kernelspec:
   display_name: Python 3 (ipykernel)
   language: python
   name: python3
+nemos_tags:
+  model: [GLM, PopulationGLM]
+  observation_model: [Poisson]
+  signal: [spike counts]
+  topic: []
+  data: simulated
+  description: Initialize and fit a GLM when some neurons never fire, including with the Newton solver.
 ---
 
 (handle-silent-neurons)=

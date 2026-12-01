@@ -373,15 +373,83 @@ The observation model is the distribution of the counts around the predicted rat
 nmo.glm.GLM("Gamma")
 ```
 
-You can also give the observation model object. The object gives access to the parameters of the family. The Negative Binomial needs the object, because its `scale` is a fixed value, not an estimated one.
+You can also give the observation model object.
 
 ```{code-cell} ipython3
 from nemos.observation_models import NegativeBinomialObservations
 
-nmo.glm.GLM(NegativeBinomialObservations(scale=2.0))
+nmo.glm.GLM(NegativeBinomialObservations())
 ```
 
 [Observation models](../../observation_models.md) describes each family, the signals it suits, and what it estimates.
+
+(glm-extra-params)=
+#### Extra parameters of the distribution
+
+`coef` and `intercept` set the mean of the distribution. Some families need an extra parameter to be fully specified.
+
+| Observation model | Extra parameter | Definition |
+| --- | --- | --- |
+| `Poisson`, `Bernoulli` | none | |
+| `Gaussian` | `scale` | variance $\sigma^2$ |
+| `Gamma` | `scale` | $1/k$, with $k$ the shape |
+| `NegativeBinomial` | `dispersion` | $\phi$, with $\mathrm{Var}(y) = \mu + \phi \mu^2$ |
+
+The fit estimates an extra parameter jointly with `coef` and `intercept` when their optimal values depend on it. This is the case of the Negative Binomial `dispersion`.
+
+The optimal `coef` and `intercept` of a Gaussian or Gamma GLM are the same for every `scale`. The fit estimates `scale` post-hoc, from the residuals.
+
+:::{admonition} Joint fit and convexity
+:class: warning
+
+Fitting an extra parameter jointly with `coef` and `intercept` may result in a **non-convex** objective. A non-convex objective can have multiple locally optimal parameters, and the result of the fit can depend on the initial parameters.
+:::
+
+[`param_names`](nemos.glm.GLM.param_names) lists the parameters that the fit estimates jointly.
+
+```{code-cell} ipython3
+for obs in ["Poisson", "Gamma", "NegativeBinomial"]:
+    print(f"{obs}: {sorted(nmo.glm.GLM(obs).param_names)}")
+```
+
+The fit stores each extra parameter in an attribute with a trailing underscore: `scale_` for the Gaussian and Gamma, `dispersion_` for the Negative Binomial.
+
+```{code-cell} ipython3
+# counts drawn from a Negative Binomial GLM with dispersion 0.5
+X_nb, y_nb = nmo.datasets.tuned_negative_binomial(n_samples=500, dispersion=0.5)
+
+nb_model = nmo.glm.GLM("NegativeBinomial").fit(X_nb, y_nb)
+nb_model.dispersion_
+```
+
+(glm-nb-dispersion)=
+#### Negative Binomial dispersion
+
+The fit estimates the dispersion jointly with `coef` and `intercept`, and the objective is not convex. You can restart the fit from multiple initial parameters, or fix the dispersion to restore convexity.
+
+To restart, fit from several initial dispersions and compare the results. If the fits differ, keep the one with the highest score.
+
+```{code-cell} ipython3
+for d in [0.05, 0.5, 5.0]:
+    init = nb_model.initialize_params(X_nb, y_nb)
+    init["dispersion"] = np.array([d])
+    fit = nmo.glm.GLM("NegativeBinomial").fit(X_nb, y_nb, init_params=init)
+    print(
+        f"initial: {d:4.2f}, fitted: {float(fit.dispersion_[0]):.3f}, "
+        f"score: {float(fit.score(X_nb, y_nb)):.4f}"
+    )
+```
+
+To fix the dispersion, give its value in `fix_params`. The objective is then convex in `coef` and `intercept`. You can select the value by cross-validation.
+
+```{code-cell} ipython3
+from sklearn.model_selection import GridSearchCV
+
+grid = {"fix_params": [{"dispersion": np.array([d])} for d in [0.1, 0.3, 0.5, 1.0, 2.0]]}
+
+cv = GridSearchCV(nmo.glm.GLM("NegativeBinomial"), grid, cv=5).fit(X_nb, y_nb)
+cv.best_params_
+```
 
 (glm-inverse-link)=
 ### Inverse link function
