@@ -449,7 +449,7 @@ $$
 p_n = 1 - \sum_{k=1}^{n-1} p_k .
 $$
 
-This redundancy comes from an invariance of the softmax. The softmax does not change when you add the same constant to the linear predictor of every class.
+The softmax reflects this redundancy: it does not change when you add the same constant to the linear predictor of every class.
 
 ```{code-cell} ipython3
 import jax
