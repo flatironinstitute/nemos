@@ -166,14 +166,14 @@ Every fitted attribute has one entry per neuron, along the last axis.
 ```{code-cell} ipython3
 print(f"coef_:       {model.coef_.shape}")
 print(f"intercept_:  {model.intercept_.shape}")
-print(f"scale_:      {model.scale_}")
 print(f"dof_resid_:  {model.dof_resid_}")
 ```
 
 - `coef_`: column `j` holds the weights of neuron `j`.
 - `intercept_`: entry `j` holds the baseline of neuron `j`.
-- `scale_`: entry `j` holds the dispersion of neuron `j`.
 - `dof_resid_`: entry `j` holds the residual degrees of freedom of neuron `j`.
+
+An extra parameter of the observation model, such as `scale_` or `dispersion_`, also has one entry per neuron. See [Extra parameters of the distribution](glm-extra-params).
 
 The single neuron [`GLM`](nemos.glm.GLM) stores the same quantities without the neuron axis.
 
