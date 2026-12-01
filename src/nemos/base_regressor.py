@@ -494,6 +494,10 @@ class BaseRegressor(
         self._optimizer_update = None
         self._optimizer_run = None
 
+    def _invalidate_fit_state(self):
+        for key in self._get_fit_state().keys():
+            setattr(self, key, None)
+
     def _no_op_optimizer(self) -> SolverState:
         """Install :class:`NoOpSolver`, for when the active parameter tree is empty."""
         warnings.warn(

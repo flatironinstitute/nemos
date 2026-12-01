@@ -633,37 +633,40 @@ class GLMHMM(
             :class:`~nemos.observation_models.Observations` interface (checked
             via :func:`nemos.observation_models.check_observation_model`).
         """
+        if isinstance(observation, str):
+            observation = instantiate_observation_model(observation)
+        else:
+            # check that the model has the required attributes
+            # and that the attribute can be called
+            obs.check_observation_model(observation)
+
+        if (
+            hasattr(self, "_observation_model")
+            and type(observation) is self._observation_model.__class__
+        ):
+            return
+
         previous_extra = (
             []
             if getattr(self, "_observation_model", None) is None
             else self._observation_model.extra_params.keys()
         )
-        if isinstance(observation, str):
-            self._observation_model = instantiate_observation_model(observation)
-            self._validator = self._validator.with_observation_model(
-                self._observation_model
-            )
-            state_keys = self._get_fit_state().keys()
-            for key in self._observation_model.extra_params.keys():
-                if key not in state_keys:
-                    setattr(self, key + "_", None)
-            for key in previous_extra:
-                if key not in self._observation_model.extra_params.keys():
-                    delattr(self, key + "_")
-            return
-        # check that the model has the required attributes
-        # and that the attribute can be called
-        obs.check_observation_model(observation)
         self._observation_model = observation
         self._validator = self._validator.with_observation_model(
             self._observation_model
         )
-        state_keys = self._get_fit_state().keys()
-        for key in self._observation_model.extra_params.keys():
-            if key not in state_keys:
-                setattr(self, key + "_", None)
+        self._invalidate_solver()
+        # set the new attrs and clear the old
+        self._invalidate_fit_state()
+        obs_extras = [
+            k + "_"
+            for k in self._observation_model.extra_params
+            if (k + "_") not in self._get_fit_state().keys()
+        ]
+        for key in obs_extras:
+            setattr(self, key, None)
         for key in previous_extra:
-            if key not in self._observation_model.extra_params.keys():
+            if key not in self._observation_model.extra_params:
                 delattr(self, key + "_")
 
     @property
@@ -704,6 +707,8 @@ class GLMHMM(
         self._inverse_link_function = resolve_inverse_link_function(
             inverse_link_function, self._observation_model
         )
+        self._invalidate_fit_state()
+        self._invalidate_solver()
 
     def _check_model_is_fit(self):
         """Ensure the instance has been fitted."""

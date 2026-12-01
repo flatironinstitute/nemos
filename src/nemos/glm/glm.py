@@ -636,6 +636,8 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self._inverse_link_function = resolve_inverse_link_function(
             inverse_link_function, self._observation_model
         )
+        self._invalidate_fit_state()
+        self._invalidate_solver()
 
     @property
     def observation_model(self) -> Union[None, obs.Observations]:
@@ -670,29 +672,42 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
             If the resolved observation class is not allowed for this model
             (e.g. ``CategoricalObservations`` is rejected by ``GLM``).
         """
-        previous_extra = (
-            []
-            if getattr(self, "_observation_model", None) is None
-            else self._observation_model.extra_params.keys()
-        )
         if isinstance(observation, str):
             observation = instantiate_observation_model(observation)
         else:
             # check that the model has the required attributes
             # and that the attribute can be called
             obs.check_observation_model(observation)
+
+        # the obs model is unchanged
+        if (
+            hasattr(self, "_observation_model")
+            and type(observation) is self._observation_model.__class__
+        ):
+            return
+
+        previous_extra = (
+            []
+            if getattr(self, "_observation_model", None) is None
+            else self._observation_model.extra_params.keys()
+        )
+
         self._observation_model = observation
         self._validate_observation_class(self.observation_model)
         self._invalidate_solver()
         self._validator = self._validator.with_observation_model(
             self._observation_model
         )
-        state_keys = self._get_fit_state().keys()
-        for key in self._observation_model.extra_params.keys():
-            if key not in state_keys:
-                setattr(self, key + "_", None)
+        self._invalidate_fit_state()
+        obs_extras = [
+            k + "_"
+            for k in self._observation_model.extra_params
+            if (k + "_") not in self._get_fit_state().keys()
+        ]
+        for key in obs_extras:
+            setattr(self, key, None)
         for key in previous_extra:
-            if key not in self._observation_model.extra_params.keys():
+            if key not in self._observation_model.extra_params:
                 delattr(self, key + "_")
 
     def _check_is_fit(self, needs_obs_params: bool = True):

@@ -948,6 +948,30 @@ class TestCommonObservationModels:
             if not obs.extra_params:
                 assert "_" in inspect.signature(getattr(obs, meth_name)).parameters
 
+    def test_no_init_arg(self, observation_model_rate_and_samples):
+        obs, _, _ = observation_model_rate_and_samples
+        sig = inspect.signature(obs.__init__)
+        assert len(sig.parameters) == 0, "Observation model should have no parameters."
+
+    def test_stateless(self, observation_model_rate_and_samples):
+        obs, _, _ = observation_model_rate_and_samples
+        state = obs.__getstate__()
+        # obs is assumed to be a normal class, or a class with slots (for now just normal classes)
+        msg = (
+            "Observation model should be stateless. "
+            "If a state is now required for whatever reason, "
+            "change how the ``observation_model`` setter of any model "
+            "checks the observation model identity. "
+            "An option may be implementing a proper __eq__."
+        )
+        if isinstance(state, dict):
+            # regular class
+            assert state == {}, msg
+        elif isinstance(state, tuple):
+            assert all(s == {} or s is None for s in state), msg
+        else:
+            raise TypeError("The observation model must be a class.")
+
     def test_extra_params_usage(
         self, methods_with_extras, observation_model_rate_and_samples
     ):
