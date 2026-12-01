@@ -150,7 +150,7 @@ untouched, exactly as `_supports_stochastic` gates `stochastic_run`. Currently:
 
 ### Implementation details
 
-The machinery lives in `HessianMixin` (`nemos.solvers._hessian_mixins`), which sets
+The machinery lives in `HessianMixin` (`nemos.solvers._second_order._hessian_mixins`), which sets
 `_uses_hessian = True` and provides:
 
 - `setup_hessian`: accept the model's Hessian function and resolve the `HessianTag` describing it,
