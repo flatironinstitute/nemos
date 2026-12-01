@@ -73,7 +73,7 @@ For an unregularized, Lasso, or Ridge GLM, the loss is a sum of one term per neu
 
 ## Initializing a PopulationGLM object
 
-The arguments and their defaults are the same as for [`GLM`](nemos.glm.GLM). There is one additional argument, [`feature_mask`](neuron-specific-features), which selects the predictors of each neuron.
+The arguments and their defaults are the same as for [`GLM`](nemos.glm.GLM). There is one additional argument, `feature_mask`, which selects the predictors of each neuron (see [Neuron-specific features](neuron-specific-features)).
 
 ```{code-cell} ipython3
 import nemos as nmo
