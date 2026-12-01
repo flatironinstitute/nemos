@@ -555,20 +555,15 @@ print(f"dof_resid_: {no_intercept.dof_resid_}")
 
 ### Fix parameter values
 
-`fix_params` keeps any leaf of the parameters at a value that you choose. The parameters are a `(coef, intercept)` tuple. If `X` is a PyTree, `coef` is also a PyTree. Thus, you can fix these leaves:
+`fix_params` keeps parameters at values that you choose. Give a dict that maps the name of each parameter to fix to its value: `coef`, `intercept`, or an extra parameter of the observation model, such as the Negative Binomial `dispersion` (see [Negative Binomial dispersion](glm-nb-dispersion)). The fit learns the parameters that are not in the dict.
 
-- the intercept,
-- each leaf of `coef`.
-
-For a leaf to fix, give its array of values. For a leaf to learn, give `None` as a placeholder.
-
-If `X` is an array, `coef` is a single leaf. The fit fixes or learns all of it.
+If `X` is a PyTree, `coef` is also a PyTree, and you can fix each of its leaves separately. Give the array of values for a leaf to fix, and `None` for a leaf to learn.
 
 #### Fix a value for the intercept
 
 ```{code-cell} ipython3
 # hold the intercept at 0.5, learn the weights
-model_fixed = nmo.glm.GLM(fix_params=(None, np.array([0.5]))).fit(X, y)
+model_fixed = nmo.glm.GLM(fix_params={"intercept": np.array([0.5])}).fit(X, y)
 
 print(f"coef_:      {model_fixed.coef_}")
 print(f"intercept_: {model_fixed.intercept_}")
@@ -578,7 +573,7 @@ print(f"intercept_: {model_fixed.intercept_}")
 
 ```{code-cell} ipython3
 # hold all the weights at zero, learn the intercept
-model_fixed = nmo.glm.GLM(fix_params=(np.zeros(8), None)).fit(X, y)
+model_fixed = nmo.glm.GLM(fix_params={"coef": np.zeros(8)}).fit(X, y)
 
 print(f"coef_:      {model_fixed.coef_}")
 print(f"intercept_: {model_fixed.intercept_}")
@@ -590,7 +585,7 @@ If `X` is a PyTree, you can fix or learn each leaf of `coef` separately.
 
 ```{code-cell} ipython3
 # hold the history weights at zero, learn the stimulus ones
-fixed = ({"stimulus": None, "history": np.zeros(4)}, None)
+fixed = {"coef": {"stimulus": None, "history": np.zeros(4)}}
 
 model_fixed = nmo.glm.GLM(fix_params=fixed).fit(X_dict, y)
 
@@ -609,7 +604,7 @@ Fit the same design two times: one time with a group of predictors fixed at zero
 An intercept set with `fix_params` has priority over `fit_intercept`. With both arguments, the intercept stays at the value in `fix_params`, not at zero.
 
 ```{code-cell} ipython3
-both = nmo.glm.GLM(fit_intercept=False, fix_params=(None, np.array([0.5]))).fit(X, y)
+both = nmo.glm.GLM(fit_intercept=False, fix_params={"intercept": np.array([0.5])}).fit(X, y)
 both.intercept_
 ```
 
