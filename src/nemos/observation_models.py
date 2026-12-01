@@ -1332,7 +1332,9 @@ class NegativeBinomialObservations(Observations):
     the coefficients, and the fitted value is stored in the model's ``dispersion_`` attribute.
     Learning the dispersion makes the objective non-convex. To keep the objective convex, fix the
     dispersion through the model's ``fix_params`` argument and select its value by cross-validation,
-    for example with scikit-learn :ref:`GridSearchCV <sklearn-how-to>`.
+    for example with scikit-learn :ref:`GridSearchCV <sklearn-how-to>`. The dispersion is fitted
+    by default, as in R's `MASS::glm.nb <https://www.rdocumentation.org/packages/MASS/topics/glm.nb>`_
+    and in :class:`statsmodels.discrete.discrete_model.NegativeBinomial`.
 
     References
     ----------
