@@ -89,6 +89,7 @@ gamma.log_likelihood(y, glm.predict(X), scale=glm.scale_)
 
 For a guide to all the methods and attributes, see [Methods](obs-methods) and [Class attributes](obs-class-attributes).
 
+(obs-usage-own-fit)=
 ### In your own fit
 
 The negative log-likelihood is a loss that any JAX optimizer can minimize, for parameters of any structure. For example, with [Optimistix](https://docs.kidger.site/optimistix/):
