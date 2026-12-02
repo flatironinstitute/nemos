@@ -62,6 +62,56 @@ Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store
 | [`BernoulliObservations`](nemos.observation_models.BernoulliObservations) | binary events |
 | [`CategoricalObservations`](nemos.observation_models.CategoricalObservations) | one of $K$ labels |
 
+## Usage
+
+### In a model
+
+A model takes its observation model by name, or as an object. See [Observation models as model attributes](obs-model-attributes).
+
+```{code-cell} ipython3
+import nemos as nmo
+
+model = nmo.glm.GLM(observation_model="Gamma")
+model
+```
+
+### On its own
+
+The methods take the observations and a predicted mean, whatever model produced it.
+
+```{code-cell} ipython3
+X, y = nmo.datasets.tuned_poisson(n_samples=500)
+predicted_rate = nmo.glm.GLM().fit(X, y).predict(X)
+
+obs = nmo.observation_models.PoissonObservations()
+obs.log_likelihood(y, predicted_rate)
+```
+
+For a guide to all the methods and attributes, see [Methods](obs-methods) and [Class attributes](obs-class-attributes).
+
+### In your own fit
+
+The negative log-likelihood is a loss that a NeMoS solver can minimize, for parameters of any structure.
+
+:::{admonition} NeMoS solvers
+:class: info
+
+[NeMoS solvers](solvers.md) implement general-purpose nonlinear optimization. A solver takes a loss, a regularizer and its strength. Below, the regularizer is [`UnRegularized`](nemos.regularizer.UnRegularized), with no strength; see [Regularizers](regularizers.md) to add a penalty. `run` minimizes the loss starting from the initial parameters, and passes the remaining arguments, here `X` and `y`, to the loss.
+:::
+
+```{code-cell} ipython3
+import jax.numpy as jnp
+
+def loss(params, X, y):
+    rate = jnp.exp(X @ params["coef"] + params["intercept"])
+    return -obs.log_likelihood(y, rate)
+
+init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
+
+solver_class = nmo.solvers.get_solver("LBFGS").implementation
+solver = solver_class(loss, nmo.regularizer.UnRegularized(), None, has_aux=False)
+params, state, aux = solver.run(init_params, X, y)
+```
 
 ## Background
 
@@ -211,6 +261,7 @@ print(gamma)
 
 The Negative Binomial `dispersion` is an argument of the methods, like the Gamma `scale`. The variance of the distribution is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
 
+(obs-methods)=
 ## Methods
 
 The examples below use a small Gamma dataset and the mean predicted by a GLM fit to it.
@@ -321,6 +372,7 @@ cohen = gamma.pseudo_r2(y, predicted_rate, score_type="pseudo-r2-Cohen", scale=0
 print(mcfadden, cohen)
 ```
 
+(obs-class-attributes)=
 ## Class attributes
 
 `extra_params`, `rate_range` and `glm_convexity_preserving_links` are class attributes: their value depends only on the observation model class.
@@ -369,6 +421,7 @@ print("NegativeBinomial: ", [f.__name__ for f in nb.glm_convexity_preserving_lin
 
 The Poisson keeps convexity with either one. The Negative Binomial, for a fixed `dispersion`, keeps it only with `exp`, and `softplus` loses it.
 
+(obs-model-attributes)=
 ## Observation models as model attributes
 
 A model takes its observation model by name,
