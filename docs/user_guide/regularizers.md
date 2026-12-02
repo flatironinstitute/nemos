@@ -91,7 +91,7 @@ A NeMoS solver minimizes your loss plus the penalty of the regularizer.
 :::{admonition} NeMoS solvers
 :class: info
 
-[NeMoS solvers](solvers.md) implement general-purpose nonlinear optimization. A solver takes a loss, a regularizer and its strength, and handles the penalty itself: a smooth penalty is added to the loss, a non-smooth one is applied through its proximal operator. `run` minimizes the objective starting from the initial parameters, and passes the remaining arguments, here `X` and `y`, to the loss.
+NeMoS solvers implement general-purpose nonlinear optimization of a loss, optionally penalized by a regularizer. Not every solver works with every regularizer: see [`allowed_solvers`](regularizers-attributes). See [Solvers](solvers.md) for more information.
 :::
 
 ```{code-cell} ipython3
