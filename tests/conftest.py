@@ -2331,6 +2331,7 @@ _common_solvers = [
     nmo.solvers.SolverSpec("ProxSVRG", "nemos", nmo.solvers.WrappedProxSVRG),
     nmo.solvers.SolverSpec("Newton", "nemos", nmo.solvers.Newton),
     nmo.solvers.SolverSpec("ProximalNewton", "nemos", nmo.solvers.ProximalNewton),
+    nmo.solvers.SolverSpec("ProximalLBFGS", "nemos", nmo.solvers.ProximalLBFGS),
 ]
 _solvers_per_backend = {
     "optimistix": [
