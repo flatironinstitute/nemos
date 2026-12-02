@@ -77,14 +77,14 @@ model
 
 ### On its own
 
-The methods take the observations and a predicted mean, whatever model produced it.
+The methods take the observations, a predicted mean, whatever model produced it, and the extra parameters of the family, if any (see [`extra_params`](obs-extra-params)).
 
 ```{code-cell} ipython3
-X, y = nmo.datasets.tuned_poisson(n_samples=500)
-predicted_rate = nmo.glm.GLM().fit(X, y).predict(X)
+X, y = nmo.datasets.tuned_gamma(n_samples=500)
+glm = nmo.glm.GLM(observation_model="Gamma").fit(X, y)
 
-obs = nmo.observation_models.PoissonObservations()
-obs.log_likelihood(y, predicted_rate)
+gamma = nmo.observation_models.GammaObservations()
+gamma.log_likelihood(y, glm.predict(X), scale=glm.scale_)
 ```
 
 For a guide to all the methods and attributes, see [Methods](obs-methods) and [Class attributes](obs-class-attributes).
@@ -102,9 +102,12 @@ The negative log-likelihood is a loss that a NeMoS solver can minimize, for para
 ```{code-cell} ipython3
 import jax.numpy as jnp
 
+X, y = nmo.datasets.tuned_poisson(n_samples=500)
+poisson = nmo.observation_models.PoissonObservations()
+
 def loss(params, X, y):
     rate = jnp.exp(X @ params["coef"] + params["intercept"])
-    return -obs.log_likelihood(y, rate)
+    return -poisson.log_likelihood(y, rate)
 
 init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
 
