@@ -107,7 +107,12 @@ def loss(params, args):
 
 init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
 
-solution = optx.minimise(loss, optx.BFGS(rtol=1e-6, atol=1e-6), init_params, args=(X, y))
+solution = optx.minimise(
+    loss,
+    optx.BFGS(rtol=1e-6, atol=1e-6),
+    init_params,
+    args=(X, y),
+)
 solution.value
 ```
 
