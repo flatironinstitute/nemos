@@ -108,6 +108,8 @@ params
 
 With a dict of parameters, the penalty applies to every leaf, including the intercept. To penalize only some of the parameters, see [Choosing what to regularize](regularizers-choosing-what-to-regularize).
 
+For a smooth penalty, such as Ridge, [`penalized_loss`](regularizers-penalized-loss) returns an objective that any JAX optimizer can minimize, as in the [observation models usage](obs-usage-own-fit).
+
 ## Background
 
 ### The penalized objective
@@ -306,6 +308,7 @@ penalty(beta_true)
 
 The parameters appear twice. The first call uses their structure to match the strength to the coefficients; the second is the point where $P$ is evaluated.
 
+(regularizers-penalized-loss)=
 ### Penalized loss
 
 [`penalized_loss`](nemos.regularizer.Regularizer.penalized_loss) takes $f$ and returns $\mathcal{L} = f + P$, the objective written at the top of this page.
