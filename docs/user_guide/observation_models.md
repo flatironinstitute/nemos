@@ -91,29 +91,24 @@ For a guide to all the methods and attributes, see [Methods](obs-methods) and [C
 
 ### In your own fit
 
-The negative log-likelihood is a loss that a NeMoS solver can minimize, for parameters of any structure.
-
-:::{admonition} NeMoS solvers
-:class: info
-
-NeMoS solvers implement general-purpose nonlinear optimization of a loss, optionally penalized by a [regularizer](regularizers.md). See [Solvers](solvers.md) for more information.
-:::
+The negative log-likelihood is a loss that any JAX optimizer can minimize, for parameters of any structure. For example, with [Optimistix](https://docs.kidger.site/optimistix/):
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
+import optimistix as optx
 
 X, y = nmo.datasets.tuned_poisson(n_samples=500)
 poisson = nmo.observation_models.PoissonObservations()
 
-def loss(params, X, y):
+def loss(params, args):
+    X, y = args
     rate = jnp.exp(X @ params["coef"] + params["intercept"])
     return -poisson.log_likelihood(y, rate)
 
 init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
 
-solver_class = nmo.solvers.get_solver("LBFGS").implementation
-solver = solver_class(loss, nmo.regularizer.UnRegularized(), None, has_aux=False)
-params, state, aux = solver.run(init_params, X, y)
+solution = optx.minimise(loss, optx.BFGS(rtol=1e-6, atol=1e-6), init_params, args=(X, y))
+solution.value
 ```
 
 ## Background
