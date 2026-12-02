@@ -96,7 +96,7 @@ The negative log-likelihood is a loss that a NeMoS solver can minimize, for para
 :::{admonition} NeMoS solvers
 :class: info
 
-[NeMoS solvers](solvers.md) implement general-purpose nonlinear optimization. A solver takes a loss, a regularizer and its strength. Below, the regularizer is [`UnRegularized`](nemos.regularizer.UnRegularized), with no strength; see [Regularizers](regularizers.md) to add a penalty. `run` minimizes the loss starting from the initial parameters, and passes the remaining arguments, here `X` and `y`, to the loss.
+NeMoS solvers implement general-purpose nonlinear optimization of a loss, optionally penalized by a [regularizer](regularizers.md). See [Solvers](solvers.md) for more information.
 :::
 
 ```{code-cell} ipython3
