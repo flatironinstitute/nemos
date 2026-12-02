@@ -101,7 +101,19 @@ def least_squares(params, X, y):
 init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
 
 solver_class = nmo.solvers.get_solver(lasso.default_solver).implementation
-solver = solver_class(least_squares, lasso, 0.1, has_aux=False, init_params=init_params)
+
+# Instantiate the solver by providing:
+# a loss, a regularizer, a strength and the initial parameters
+solver = solver_class(
+    least_squares,
+    lasso,
+    0.1,
+    has_aux=False,
+    init_params=init_params
+)
+
+# Run the optimization (fit a Lasso regression)
+# X and y are passed to the loss internally
 params, state, aux = solver.run(init_params, X, y)
 params
 ```
