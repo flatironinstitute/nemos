@@ -54,6 +54,60 @@ Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store
 | [`ElasticNet`](nemos.regularizer.ElasticNet) | weighted sum of the two | shrinkage and sparsity | `ProximalGradient` |
 | [`GroupLasso`](nemos.regularizer.GroupLasso) | $\ell_2$ norm of each group of coefficients | group sparsity | `ProximalGradient` |
 
+## Usage
+
+### In a model
+
+A model takes its regularizer by name, or as an object, and the strength as a separate argument. See [Regularizers as model attributes](regularizers-model-attributes).
+
+```{code-cell} ipython3
+import nemos as nmo
+
+model = nmo.glm.GLM(regularizer="Lasso", regularizer_strength=0.1)
+model
+```
+
+### On its own
+
+The methods take the parameters, a PyTree of arrays, and the strength. For example, the penalty of a set of parameters:
+
+```{code-cell} ipython3
+import jax.numpy as jnp
+
+X, y = nmo.datasets.tuned_gaussian(n_samples=500)
+
+lasso = nmo.regularizer.Lasso()
+params = {"coef": jnp.ones(X.shape[1]), "intercept": jnp.zeros(1)}
+
+lasso.penalty_fn(params, strength=0.1)(params)
+```
+
+For a guide to all the methods and attributes, see [Methods](regularizers-methods) and [Attributes](regularizers-attributes).
+
+### In your own fit
+
+A NeMoS solver minimizes your loss plus the penalty of the regularizer.
+
+:::{admonition} NeMoS solvers
+:class: info
+
+[NeMoS solvers](solvers.md) implement general-purpose nonlinear optimization. A solver takes a loss, a regularizer and its strength, and handles the penalty itself: a smooth penalty is added to the loss, a non-smooth one is applied through its proximal operator. `run` minimizes the objective starting from the initial parameters, and passes the remaining arguments, here `X` and `y`, to the loss.
+:::
+
+```{code-cell} ipython3
+def least_squares(params, X, y):
+    return jnp.mean((y - X @ params["coef"] - params["intercept"]) ** 2)
+
+init_params = {"coef": jnp.zeros(X.shape[1]), "intercept": jnp.zeros(1)}
+
+solver_class = nmo.solvers.get_solver(lasso.default_solver).implementation
+solver = solver_class(least_squares, lasso, 0.1, has_aux=False, init_params=init_params)
+params, state, aux = solver.run(init_params, X, y)
+params
+```
+
+With a dict of parameters, the penalty applies to every leaf, including the intercept. To penalize only some of the parameters, see [Choosing what to regularize](regularizers-choosing-what-to-regularize).
+
 ## Background
 
 ### The penalized objective
@@ -177,6 +231,7 @@ nmo.regularizer.GroupLasso().initialize_mask(
 )
 ```
 
+(regularizers-attributes)=
 ## Attributes
 
 ### `allowed_solvers` and `default_solver`
@@ -209,6 +264,7 @@ group_lasso.mask = np.ones((2, 5))  # every feature in both groups
 
 The number of features the mask covers must match the parameters, which is checked when the penalty is built. The same mask cannot be reused across models with different numbers of features.
 
+(regularizers-methods)=
 ## Methods
 
 The examples below penalize the mean squared difference between the observations and a linear prediction,
@@ -326,6 +382,7 @@ print(
 )
 ```
 
+(regularizers-choosing-what-to-regularize)=
 ## Choosing what to regularize
 
 If you define your parameters as an object of type [`equinox.Module`](https://docs.kidger.site/equinox/api/module/module/), a type of PyTree, you can specify which subset of the parameter tree is regularized.
@@ -545,6 +602,7 @@ The first row of the mask holds the coefficients `0` and `3`, and those keep thr
 
 The groups do not have to follow the structure of the parameters: the mask is a pytree matching them, with a leaf of shape `(n_groups, *leaf.shape)`, and one group may collect coefficients from several leaves. That is why the strength is one flat array rather than a structure matching the parameters.
 
+(regularizers-model-attributes)=
 ## Regularizers as model attributes
 
 A model takes its regularizer by name, together with the strength.
