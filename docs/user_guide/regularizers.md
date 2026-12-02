@@ -129,7 +129,10 @@ With a dict of parameters, the penalty applies to every leaf, including the inte
 
 For a smooth penalty, such as Ridge, [`penalized_loss`](regularizers-penalized-loss) returns an objective that any JAX optimizer can minimize, as in the [observation models usage](obs-usage-own-fit).
 
+<<<<<<< HEAD
 (regularizers-background)=
+=======
+>>>>>>> eae556521 (extra info)
 ## Background
 
 ### The penalized objective
@@ -348,6 +351,11 @@ penalty = ridge.penalty_fn(beta, strength=0.1)
 penalty(beta_true)
 ```
 
+<<<<<<< HEAD
+=======
+The parameters appear twice. The first call uses their structure to match the strength to the coefficients; the second is the point where $P$ is evaluated.
+
+>>>>>>> eae556521 (extra info)
 (regularizers-penalized-loss)=
 ### Penalized loss
 
