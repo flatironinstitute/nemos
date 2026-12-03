@@ -166,17 +166,20 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
     +===============+==================+=======================================================+
     | UnRegularized | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
     | Ridge         | Newton           | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
-    | Lasso         | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | Lasso         | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | ElasticNet    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | ElasticNet    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | GroupLasso    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | GroupLasso    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
 
     The default solver for ``Ridge`` is ``Newton``: the ridge penalty makes the Hessian positive
@@ -2081,17 +2084,20 @@ class PopulationGLM(GLM):
     +===============+==================+=======================================================+
     | UnRegularized | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
     | Ridge         | Newton           | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
-    | Lasso         | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | Lasso         | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | ElasticNet    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | ElasticNet    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | GroupLasso    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | GroupLasso    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
 
     The default solver for ``Ridge`` is ``Newton``: the ridge penalty makes the Hessian positive

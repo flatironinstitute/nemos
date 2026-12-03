@@ -162,7 +162,7 @@ print("Updated NL: ", model.inverse_link_function)
 Each [`Regularizer`](regularizers) has an associated attribute [`Regularizer.allowed_solvers`](nemos.regularizer.Regularizer.allowed_solvers)
 which lists the optimizers that are suited for each optimization problem.
 For example, a [`Ridge`](nemos.regularizer.Ridge) is differentiable and can be fit with `GradientDescent`
-, `BFGS`, etc., while a [`Lasso`](nemos.regularizer.Lasso) should use the `ProximalGradient` method instead.
+, `BFGS`, etc., while a [`Lasso`](nemos.regularizer.Lasso) requires a proximal method, such as `ProximalLBFGS` (the default) or `ProximalNewton`.
 If the provided `solver_name` is not listed in the `allowed_solvers` this will raise an
 exception.
 :::
@@ -214,7 +214,9 @@ We can compare the Ridge cross-validated results with other regularization schem
 **Lasso**
 
 ```{code-cell} ipython3
-model.set_params(regularizer=nmo.regularizer.Lasso(), solver_name="ProximalGradient")
+# ProximalNewton is not the default solver for Lasso (ProximalLBFGS is),
+# any solver in Lasso().allowed_solvers can be selected
+model.set_params(regularizer=nmo.regularizer.Lasso(), solver_name="ProximalNewton")
 cls = model_selection.GridSearchCV(model, parameter_grid, cv=2)
 cls.fit(X, spikes)
 
@@ -233,7 +235,7 @@ mask[0, [0, -1]] = 1
 mask[1, 1:-1] = 1
 
 regularizer = nmo.regularizer.GroupLasso(mask=mask)
-model.set_params(regularizer=regularizer, solver_name="ProximalGradient")
+model.set_params(regularizer=regularizer, solver_name="ProximalNewton")
 cls = model_selection.GridSearchCV(model, parameter_grid, cv=2)
 cls.fit(X, spikes)
 
