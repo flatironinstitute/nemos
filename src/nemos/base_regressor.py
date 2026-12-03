@@ -97,13 +97,16 @@ class BaseRegressor(
     | ------------- | ---------------- | ----------------------------------------------------- |
     | UnRegularized | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     | Ridge         | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
-    | Lasso         | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
-    | ElasticNet    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
-    | GroupLasso    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
+    | Lasso         | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
+    | ElasticNet    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
+    | GroupLasso    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
 
     Parameters
     ----------

@@ -95,17 +95,20 @@ class GLMHMM(
     +===============+==================+=======================================================+
     | UnRegularized | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
     | Ridge         | LBFGS            | GradientDescent, BFGS, LBFGS, NonlinearCG,            |
     |               |                  | ProximalGradient, SVRG, ProxSVRG, Newton,             |
-    |               |                  | ProximalNewton                                        |
+    |               |                  | ProximalNewton, ProximalLBFGS                         |
     +---------------+------------------+-------------------------------------------------------+
-    | Lasso         | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | Lasso         | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | ElasticNet    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | ElasticNet    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
-    | GroupLasso    | ProximalGradient | ProximalGradient, ProxSVRG, ProximalNewton            |
+    | GroupLasso    | ProximalLBFGS    | ProximalGradient, ProxSVRG, ProximalNewton,           |
+    |               |                  | ProximalLBFGS                                         |
     +---------------+------------------+-------------------------------------------------------+
 
     Parameters
@@ -152,7 +155,7 @@ class GLMHMM(
         Solver used for the GLM M-step. The solver must be valid for the chosen
         regularizer (see table above). Default is ``None``, in which case the
         regularizer's default solver is selected (``"LBFGS"`` for Ridge /
-        UnRegularized, ``"ProximalGradient"`` for Lasso / ElasticNet /
+        UnRegularized, ``"ProximalLBFGS"`` for Lasso / ElasticNet /
         GroupLasso).
     solver_kwargs :
         Optional dictionary for keyword arguments that are passed to the solver when instantiated.
