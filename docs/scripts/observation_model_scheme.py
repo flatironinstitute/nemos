@@ -1,17 +1,11 @@
-"""Draw the observation-model diagram, light and dark, for the user guide.
+"""Draw the observation-model diagram for the user guide.
 
-An embedded figure cannot see which theme the page is using, so the two variants
-are two files, shown by the ``only-light``/``only-dark`` classes. Run
+Run
 
     python docs/scripts/observation_model_scheme.py
 
-after editing anything here, and commit both SVGs.
-
-The colours are the landing page palette, and the themes differ the way
-``make_dark_svgs.py`` makes them differ: the ink, the greys and the achromatic
-panel fills flip, while the orange, green and blue stay as they are. The pastel
-fills stay light too, so the labels sitting on them keep their dark ink in both
-variants.
+after editing anything here, and commit the SVG. The colours are the landing page
+palette. The docs build derives the dark variant with ``make_dark_svgs.py``.
 """
 
 import math
@@ -26,13 +20,10 @@ GREEN = "#4F9E4F"
 BLUE = "#4C82C3"
 PASTEL = {ORANGE: "#FAE0C8", GREEN: "#DDEFDA", BLUE: "#D8E4F4"}
 
-# Ink dark enough to stay legible on the pastel fills, which stay light in both themes.
+# Ink for the labels on the pastel fills.
 PASTEL_INK = "#1a1a1a"
 
-THEMES = {
-    "": dict(ink="#1a1a1a", muted="#666666", line="#9a9a9a", card="#f6f6f6"),
-    "_dark": dict(ink="#e8e8e8", muted="#a8a8a8", line="#7a7a7a", card="#262626"),
-}
+COLOURS = dict(ink="#1a1a1a", muted="#666666", line="#9a9a9a", card="#f6f6f6")
 
 # Smooth mean and Gamma-distributed observations for the input sparklines.
 N = 40
@@ -126,7 +117,7 @@ OUTPUTS = [
 
 
 def build(c):
-    """Return the SVG source for one theme."""
+    """Return the SVG source."""
     W, H = 960, 360
     s = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
@@ -240,5 +231,4 @@ def build(c):
     return "\n".join(s)
 
 
-for suffix, theme in THEMES.items():
-    (ASSETS / f"observation_model_scheme{suffix}.svg").write_text(build(theme))
+(ASSETS / "observation_model_scheme.svg").write_text(build(COLOURS))
