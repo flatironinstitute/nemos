@@ -811,7 +811,7 @@ class Lasso(Regularizer):
         "ProximalNewton",
     )
 
-    _default_solver = "ProximalGradient"
+    _default_solver = "ProximalLBFGS"
 
     _proximal_operator = staticmethod(prox_lasso)
 
@@ -878,7 +878,7 @@ class ElasticNet(Regularizer):
         "ProximalNewton",
     )
 
-    _default_solver = "ProximalGradient"
+    _default_solver = "ProximalLBFGS"
 
     _proximal_operator = staticmethod(prox_elastic_net)
 
@@ -1042,7 +1042,7 @@ class GroupLasso(Regularizer):
         "ProximalNewton",
     )
 
-    _default_solver = "ProximalGradient"
+    _default_solver = "ProximalLBFGS"
 
     _proximal_operator = staticmethod(prox_group_lasso)
 

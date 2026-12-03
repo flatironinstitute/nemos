@@ -115,7 +115,7 @@ def test_ridge_convergence(solver_names):
 
 @pytest.mark.requires_x64
 @pytest.mark.parametrize(
-    "solver_name", ["ProximalGradient", "ProxSVRG", "ProximalNewton"]
+    "solver_name", ["ProximalGradient", "ProxSVRG", "ProximalNewton", "ProximalLBFGS"]
 )
 def test_lasso_convergence(solver_name):
     """
@@ -164,7 +164,7 @@ def test_lasso_convergence(solver_name):
 
 @pytest.mark.requires_x64
 @pytest.mark.parametrize(
-    "solver_name", ["ProximalGradient", "ProxSVRG", "ProximalNewton"]
+    "solver_name", ["ProximalGradient", "ProxSVRG", "ProximalNewton", "ProximalLBFGS"]
 )
 def test_group_lasso_convergence(solver_name):
     """
