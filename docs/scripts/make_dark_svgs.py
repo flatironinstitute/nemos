@@ -9,7 +9,7 @@ This keeps the dark one reproducible instead of hand-maintained: run
 after editing any of the light diagrams listed in ``DIAGRAMS``.
 
 Only near-achromatic colours are touched. The ink, the greys and the panel fills
-have their lightness flipped so they read against a dark page, while the orange,
+have their lightness flipped so they stay visible on a dark page, while the orange,
 green and blue of the palette are left exactly as they are.
 
 Labels sitting on a pastel fill are the exception: the fill stays light in the
@@ -31,6 +31,7 @@ DIAGRAMS = (
     "glm.svg",
     "population_glm.svg",
     "population_classifier_glm.svg",
+    "observation_model_scheme.svg",
 )
 
 # Largest spread between channels for a colour to count as a grey. The inks here
