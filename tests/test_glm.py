@@ -199,13 +199,18 @@ def test_get_fit_attrs(
         "solver_state_": None,
         "dof_resid_": None,
         "aux_": None,
+        "stochastic_fit_summary_": None,
         **{k + "_": None for k in model.observation_model.extra_params},
     }
     assert model._get_fit_state() == expected_state
     model.fit(X, y)
     assert not model._has_aux
+    # only stochastic_fit sets the summary
+    assert model.stochastic_fit_summary_ is None
     assert all(
-        val is not None for key, val in model._get_fit_state().items() if key != "aux_"
+        val is not None
+        for key, val in model._get_fit_state().items()
+        if key not in ("aux_", "stochastic_fit_summary_")
     )
     assert model._get_fit_state().keys() == expected_state.keys()
 
@@ -1738,7 +1743,7 @@ _PYTREE_X_FACTORIES = [
 
 
 class TestNormalizeUserParams:
-    """Unit tests for ``GLM._normalize_user_params`` (the ``fit_intercept=False`` seam)."""
+    """Unit tests for ``GLM._normalize_user_params`` (the ``fit_intercept=False`` path)."""
 
     @pytest.mark.filterwarnings("error::UserWarning")
     def test_fit_intercept_true_is_passthrough(self, poissonGLM_model_instantiation):

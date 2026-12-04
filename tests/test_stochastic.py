@@ -922,7 +922,8 @@ class TestGLMStochasticFit:
         model.save_params(save_path)
         loaded_model = nmo.load_model(save_path)
 
-        assert not hasattr(loaded_model, "stochastic_fit_summary_")
+        assert model.stochastic_fit_summary_ is not None
+        assert loaded_model.stochastic_fit_summary_ is None
 
 
 class TestPopulationGLMStochasticFit:
