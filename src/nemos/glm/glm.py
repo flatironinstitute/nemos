@@ -496,6 +496,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self.solver_state_ = None
         self.dof_resid_ = None
         self.aux_ = None
+        self.stochastic_fit_summary_ = None
         self._solver = None
 
     @property
@@ -2006,7 +2007,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         # initialize saving dictionary
         fit_attrs = self._get_fit_state()
         fit_attrs.pop("solver_state_")
-        fit_attrs.pop("stochastic_fit_summary_", None)
+        fit_attrs.pop("stochastic_fit_summary_")
         string_attrs = ["inverse_link_function"]
 
         self._save_params(filename, fit_attrs, string_attrs)

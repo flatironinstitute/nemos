@@ -16,9 +16,14 @@ import scipy as sp
 import scipy.stats as sts
 import statsmodels.api as sm
 from numba import njit
+from sklearn.base import clone
 
 import nemos as nmo
-from code_tree_utilities import attribute_writes, computed_name_writes
+from code_tree_utilities import (
+    attribute_writes,
+    computed_name_writes,
+    public_fit_state_writers,
+)
 
 # Import helpers from conftest
 from conftest import (
@@ -30,6 +35,7 @@ from conftest import (
 )
 from nemos._inverse_link_function_builder import LINK_NAME_TO_FUNC
 from nemos._observation_model_builder import instantiate_observation_model
+from nemos.batching import ArrayDataLoader
 from nemos.glm.validation import (
     ClassifierGLMValidator,
     GLMValidator,
@@ -1294,6 +1300,79 @@ class TestFitStateResetOnSwitch:
         model.inverse_link_function = get_new_link(model)
         assert model._get_fit_state() == state
         assert model._solver == "solver"
+
+
+def _one_observation_model_per_extra_params(model_name):
+    """One observation model accepted by ``model_name`` for each distinct set of extra parameters."""
+    model_cls = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name]
+    candidates = (
+        _allowed_observation_models(model_cls)
+        if "observation_model" in inspect.signature(model_cls).parameters
+        else OBSERVATION_PER_MODEL[model_name]
+    )
+    per_extra_params = {}
+    for o in candidates:
+        extra = "_".join(sorted(instantiate_observation_model(o).extra_params))
+        per_extra_params.setdefault(extra, o)
+    return list(per_extra_params.values())
+
+
+class TestFitStateNames:
+    @pytest.fixture(autouse=True)
+    def _patch_optimizer(
+        self,
+        patch_optimizer_run,
+        patch_optimizer_update,
+        instantiate_base_regressor_subclass,
+    ):
+        model_cls = instantiate_base_regressor_subclass.model.__class__
+        patch_optimizer_run(model_cls)
+        patch_optimizer_update(model_cls)
+
+    @pytest.mark.parametrize(
+        "instantiate_base_regressor_subclass, method_name",
+        [
+            ({"model": name, "obs_model": o, "simulate": True}, method_name)
+            for name, model_cls in MODEL_WITH_LINK_FUNCTION_REGISTRY.items()
+            for o in _one_observation_model_per_extra_params(name)
+            for method_name in public_fit_state_writers(model_cls)
+        ],
+        indirect=["instantiate_base_regressor_subclass"],
+        ids=lambda p: _base_regressor_subclass_id(p) if isinstance(p, dict) else p,
+    )
+    def test_fit_state_names_match_init(
+        self, instantiate_base_regressor_subclass, method_name
+    ):
+        """A public method that sets the fit state leaves the fit-state names of a new model."""
+        fixture = instantiate_base_regressor_subclass
+        X, y = fixture.X, fixture.y
+        # a clone is at its init state; the fixture model may carry fit attributes
+        model = clone(fixture.model)
+        if method_name == "stochastic_fit":
+            # stochastic optimization needs a fixed step, no linesearch and no acceleration
+            model.set_params(
+                solver_name="GradientDescent",
+                solver_kwargs={"stepsize": 0.001, "acceleration": False},
+            )
+        init_names = set(model._get_fit_state())
+        params = model.initialize_params(X, y)
+        inputs = {
+            "X": X,
+            "y": y,
+            "params": params,
+            "opt_state": model.initialize_optimizer_and_state(params, X, y),
+            "data": ArrayDataLoader(X, y, batch_size=100),
+        }
+        method = getattr(model, method_name)
+        required = [
+            k
+            for k, p in inspect.signature(method).parameters.items()
+            if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+        ]
+        missing = set(required) - inputs.keys()
+        assert not missing, f"Add an input for {sorted(missing)} of ``{method_name}``."
+        method(**{k: inputs[k] for k in required})
+        assert set(model._get_fit_state()) == init_names
 
 
 @pytest.mark.parametrize(
