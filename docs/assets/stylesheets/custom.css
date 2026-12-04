@@ -320,3 +320,10 @@ table.table-center{
     font-size: 0.75rem;
     color: var(--pst-color-text-muted);
 }
+
+/* MathJax 4 pads display equations more than the theme's MathJax 3 rule
+   (overflow: auto) allows for, which shows an empty vertical scroll bar.
+   Keep horizontal scrolling for equations wider than the page. */
+div.math mjx-container {
+    overflow-y: hidden;
+}

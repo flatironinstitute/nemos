@@ -60,9 +60,9 @@ null_rate_pop = jnp.broadcast_to(y_pop.mean(axis=0), y_pop.shape)
 print("null log-likelihood:", obs.log_likelihood(y_pop, null_rate_pop))
 ```
 
-## Families with a free scale
+## Families with an extra parameter
 
-The Poisson and the Bernoulli have a fixed scale, but the Gamma and the Gaussian estimate one. Thus, when computing the null model log-likelihood for these Observations classes, we must also specify a scale: it is estimated on the null rate, with $n - 1$ residual degrees of freedom, and passed to `log_likelihood`.
+The Poisson and the Bernoulli have no extra parameter, but the Gamma and the Gaussian have a scale. When computing the null-model log-likelihood for these, the scale must be passed too: it is estimated on the null rate, with $n - 1$ residual degrees of freedom, and passed to `log_likelihood`.
 
 ```{code-cell} ipython3
 _, y_gamma = nmo.datasets.tuned_gamma(n_samples=500)
