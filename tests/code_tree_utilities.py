@@ -19,9 +19,27 @@ def _iter_nemos_methods(cls):
                 yield outer_cls, func_node
 
 
-def public_callers_of(cls, attr_name, target_methods):
-    """Map each public method of `outer_cls` to the methods in `target_methods`
-    it reaches on `self.<attr_name>`, directly or through other self methods."""
+def _is_setter(func_node):
+    """Whether ``func_node`` is decorated as a property setter."""
+    return any(ast.unparse(d).endswith(".setter") for d in func_node.decorator_list)
+
+
+def _is_property(func_node):
+    """Whether ``func_node`` is a property getter or setter."""
+    return _is_setter(func_node) or any(
+        ast.unparse(d) == "property" for d in func_node.decorator_list
+    )
+
+
+def _public_reachers(cls, find_targets, accessor="both"):
+    """Map each public method of ``cls`` to the targets it reaches, directly or through other self methods.
+
+    ``find_targets(node)`` returns the targets ``node`` hits. ``accessor`` selects the
+    body that a ``self.<property>`` reference follows: the getter (``"getter"``), the
+    setter (``"setter"``), or both of them (``"both"``).
+    """
+    if accessor not in ("both", "getter", "setter"):
+        raise ValueError(f"Unknown accessor {accessor!r}.")
 
     direct_targets = defaultdict(
         set
@@ -29,25 +47,24 @@ def public_callers_of(cls, attr_name, target_methods):
     self_refs = defaultdict(
         set
     )  # method name -> self.<name> lookups (any class in the MRO)
+    properties = set()
     for _, func_node in _iter_nemos_methods(cls):
+        if _is_property(func_node):
+            properties.add(func_node.name)
+            # skip the accessor that is not followed
+            if (accessor == "getter" and _is_setter(func_node)) or (
+                accessor == "setter" and not _is_setter(func_node)
+            ):
+                continue
         found_targets, found_self_refs = set(), set()
         for node in ast.walk(func_node):
-            if not isinstance(node, ast.Attribute):
-                continue
-            owner = node.value  # the part before the last dot
-
-            # self.<attr_name>.<method>: a call into the wrapped instance
-            if (
-                isinstance(owner, ast.Attribute)
-                and owner.attr == attr_name
-                and isinstance(owner.value, ast.Name)
-                and owner.value.id == "self"
-                and node.attr in target_methods
-            ):
-                found_targets.add(node.attr)
-
+            found_targets |= find_targets(node)
             # self.<name>: maybe another method; non-methods are dropped in the walk
-            elif isinstance(owner, ast.Name) and owner.id == "self":
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "self"
+            ):
                 found_self_refs.add(node.attr)
 
         direct_targets[func_node.name] |= found_targets
@@ -75,10 +92,75 @@ def public_callers_of(cls, attr_name, target_methods):
         {
             name: targets
             for name, targets in reachable.items()
-            if targets and not name.startswith("_")
+            if targets
+            and not name.startswith("_")
+            and name.removesuffix(".setter") not in properties
         }
     )
     return result
+
+
+def public_callers_of(cls, attr_name, target_methods, accessor="both"):
+    """Map each public method of `outer_cls` to the methods in `target_methods`
+    it reaches on `self.<attr_name>`, directly or through other self methods."""
+
+    def find_targets(node):
+        # self.<attr_name>.<method>: a call into the wrapped instance
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Attribute)
+            and node.value.attr == attr_name
+            and isinstance(node.value.value, ast.Name)
+            and node.value.value.id == "self"
+            and node.attr in target_methods
+        ):
+            return {node.attr}
+        return set()
+
+    return _public_reachers(cls, find_targets, accessor)
+
+
+def _is_fit_state_name(name_node):
+    """Whether ``name_node`` spells a fit-state name: a literal ending in ``_`` or ``<expr> + "_"``."""
+    if isinstance(name_node, ast.Constant):
+        return name_node.value.endswith("_") and not name_node.value.endswith("__")
+    return (
+        isinstance(name_node, ast.BinOp)
+        and isinstance(name_node.right, ast.Constant)
+        and name_node.right.value == "_"
+    )
+
+
+def _is_none(value_node):
+    return isinstance(value_node, ast.Constant) and value_node.value is None
+
+
+def public_fit_state_writers(cls):
+    """List the public methods of ``cls`` that set a fit-state attribute to a non-None value, directly or through other self methods."""
+
+    def find_targets(node):
+        # self.<name>_ = <value>
+        if isinstance(node, ast.Assign) and not _is_none(node.value):
+            return {
+                t.attr
+                for t in node.targets
+                if isinstance(t, ast.Attribute)
+                and isinstance(t.value, ast.Name)
+                and t.value.id == "self"
+                and _is_fit_state_name(ast.Constant(t.attr))
+            }
+        # setattr(self, "<name>_", <value>) or setattr(self, <expr> + "_", <value>)
+        if (
+            _is_write_call(node)
+            and ast.unparse(node.func) == "setattr"
+            and ast.unparse(node.args[0]) == "self"
+            and _is_fit_state_name(node.args[1])
+            and not _is_none(node.args[2])
+        ):
+            return {ast.unparse(node.args[1])}
+        return set()
+
+    return sorted(_public_reachers(cls, find_targets))
 
 
 WRITE_CALLS = {"setattr", "delattr", "object.__setattr__", "object.__delattr__"}
