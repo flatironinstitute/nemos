@@ -22,7 +22,7 @@ nemos_tags:
 
 The null model predicts the same rate at every time point, the mean of the observations. It serves as a minimal baseline: a common question is how much better a model does than the mean rate, and that is what the [pseudo-$R^2$](pseudo-r2) and the [bits per spike](./log_likelihood_bits_per_spike.md) measure.
 
-Nothing has to be fitted to get it: an [observation model](../user_guide/observation_models.md) scores any rate you hand it, so the null-model log-likelihood is one call on a constant array.
+Nothing has to be fitted to get it: an [observation model](../user_guide/observation_models.md) scores any rate you hand it, so the null-model log-likelihood is one call on a constant array filled with the mean firing rate.
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
@@ -48,9 +48,9 @@ ll_null = obs.log_likelihood(y, null_rate)
 print("null log-likelihood:", ll_null)
 ```
 
-## Several neurons
+## Multiple neurons
 
-Each neuron gets its own mean, so take the mean along the sample axis and broadcast it back.
+When working with multiple neurons, we can give each neuron its own mean, by constructing a matrix that has a different value in each column. To do so, take the mean along the sample axis and broadcast it back to the shape of `y_pop`.
 
 ```{code-cell} ipython3
 _, y_pop = nmo.datasets.tuned_poisson(n_neurons=3, n_samples=500)
@@ -62,7 +62,7 @@ print("null log-likelihood:", obs.log_likelihood(y_pop, null_rate_pop))
 
 ## Families with a free scale
 
-The Poisson and the Bernoulli have a fixed scale, but the Gamma and the Gaussian estimate one, and the null model has its own: it is estimated on the null rate, with $n - 1$ residual degrees of freedom, and passed to `log_likelihood`.
+The Poisson and the Bernoulli have a fixed scale, but the Gamma and the Gaussian estimate one. Thus, when computing the null model log-likelihood for these Observations classes, we must also specify a scale: it is estimated on the null rate, with $n - 1$ residual degrees of freedom, and passed to `log_likelihood`.
 
 ```{code-cell} ipython3
 _, y_gamma = nmo.datasets.tuned_gamma(n_samples=500)

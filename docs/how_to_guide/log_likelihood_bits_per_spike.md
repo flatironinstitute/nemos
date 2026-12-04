@@ -38,7 +38,7 @@ X, y = nmo.datasets.tuned_poisson(n_samples=500)
 model = nmo.glm.GLM().fit(X, y)
 ```
 
-[`score`](nemos.glm.GLM.score) gives the first term. The second one is scored by the observation model, since no model predicts the null rate. Both take `aggregate_sample_scores=jnp.sum`, so they are totals rather than per-sample averages.
+Calling the [`score`](nemos.glm.GLM.score) on a fit model gives $\mathcal{L}_{\text{model}}$, while $\mathcal{L}_{\text{null}}$ can be computed directly by the observation model by constructing a prediction matrix that has the mean firing rate everywhere (see [](null-model-log-likelihood) for details). Both take `aggregate_sample_scores=jnp.sum`, so they are totals rather than per-sample averages.
 
 ```{code-cell} ipython3
 ll_model = model.score(X, y, aggregate_sample_scores=jnp.sum)

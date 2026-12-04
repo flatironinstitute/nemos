@@ -44,7 +44,9 @@ An `Observations` instance models one distribution of the [exponential family](h
 :class: only-dark
 ```
 
-Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store one such object as an attribute, and use it to define their loss function and to compute model statistics. This page describes the object itself, which is of interest if you are writing a model of your own, or if you want these statistics for a model you fit elsewhere.
+Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) use it to define their loss function and to compute model statistics and store the object as an attribute, so you can access it directly.
+
+This page describes the object itself, which is of interest if you are writing a model of your own, or if you want these statistics for a model you fit elsewhere.
 
 ```{contents}
 :local:
@@ -66,7 +68,7 @@ Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store
 
 ### In a model
 
-A model takes its observation model by name, or as an object. See [Observation models as model attributes](obs-model-attributes).
+A model takes its observation model by name, or as an object. See [Observation models as model attributes](obs-model-attributes) for more details.
 
 ```{code-cell} ipython3
 import nemos as nmo
@@ -77,7 +79,7 @@ model
 
 ### On its own
 
-The methods take the observations, a predicted mean, whatever model produced it, and the extra parameters of the family, if any (see [`extra_params`](obs-extra-params)).
+Observations are initialized with no arguments. They then have a variety of [useful methods](obs-methods), which accept the observations, predictions, and the extra parameters of the family, if any (see [`extra_params`](obs-extra-params) for more details).
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)
@@ -160,7 +162,7 @@ Any model that produces a predicted mean can use these objects, however that mea
 Yes, for every family here. Differentiating twice gives $k''(\theta) = a(\phi)\operatorname{var}(Y)$, which is positive wherever $a(\phi) > 0$ and $\operatorname{var}(Y) > 0$. So $k'$ is strictly increasing, and it maps the canonical parameter onto the range of $\mu$ one to one.
 :::
 
-$\mu$ and $\phi$ have a different interpretation under each observation model:
+The mean, $\mu$, and scale, $\phi$, have a different interpretation under each observation model:
 
 | Distribution | $\mu$ | Range of $\mu$ | $\phi$ |
 | --- | --- | --- | --- |
@@ -175,7 +177,7 @@ The Categorical methods take $\log \mu_k$ rather than $\mu_k$, which is what `lo
 
 ### The log-likelihood of each family
 
-Every panel below gives the log-likelihood of a single observation and states what `predicted_rate` is.
+The following defines the log-likelihood $\ell$ of a single observation $y$ and the `predicted_rate` in terms of the model parameters.
 
 ::::{tab-set}
 
@@ -242,7 +244,7 @@ Since $y$ is one-hot encoded, multiplying $[\log\mu_1, \ldots, \log\mu_K]$ eleme
 ::::
 
 (nb-dispersion-not-scale)=
-:::{dropdown} Why the Negative Binomial dispersion is not a scale
+:::{dropdown} Why the Negative Binomial's dispersion does not equal the scale
 :color: info
 :icon: info
 
@@ -263,12 +265,14 @@ print(poisson)
 print(gamma)
 ```
 
-The Negative Binomial `dispersion` is an argument of the methods, like the Gamma `scale`. The variance of the distribution is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
-
 (obs-methods)=
 ## Methods
 
-The examples below use a small Gamma dataset and the mean predicted by a GLM fit to it.
+All `Observations` instance methods accept the `predicted_rate` and any additional parameters (e.g., Negative Binomial's `dispersion`, Gamma's `scale`) as inputs.
+
+The variance of the Negative Binomial is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
+
+The following examples use a small Gamma dataset and the mean predicted by a GLM fit to it.
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)
@@ -279,13 +283,15 @@ predicted_rate = glm.predict(X)
 
 ### Log-likelihood
 
-[`log_likelihood`](nemos.observation_models.Observations.log_likelihood) computes the mean log-likelihood of the observations given the predicted mean and the scale. Observations and mean have the same shape, one entry per sample.
+[`log_likelihood`](nemos.observation_models.Observations.log_likelihood) computes the mean log-likelihood of the observations given the predicted mean and the scale: the higher this value, the more probable the observations and thus the better the prediction.
+
+Observations and mean have the same shape, one entry per sample.
 
 ```{code-cell} ipython3
 gamma.log_likelihood(y, predicted_rate, scale=0.8)
 ```
 
-The per-sample values are passed through `aggregate_sample_scores`, which can be any function and defaults to the mean. For the total log-likelihood,
+By default, the per-sample values are averaged together. How these values are aggregated is determined by the `aggregate_sample_scores` argument, which can be any function. For the total log-likelihood,
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
@@ -304,7 +310,7 @@ per_sample = gamma.log_likelihood(
 per_sample.shape
 ```
 
-[`likelihood`](nemos.observation_models.Observations.likelihood) is the exponential of the same quantity.
+The [`likelihood`](nemos.observation_models.Observations.likelihood) method returns the exponential of the same quantity, and accepts the same arguments.
 
 :::{admonition} Objective function
 :class: note
@@ -333,11 +339,13 @@ The Poisson has no scale to estimate: it is fixed at 1 by the family, and the me
 poisson.estimate_scale(y, predicted_rate, dof_resid=dof_resid)
 ```
 
-The Bernoulli, the Categorical and the Negative Binomial behave the same way, and the Gaussian is estimated like the Gamma. `estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial dispersion is not a scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
+The Bernoulli, the Categorical and the Negative Binomial behave the same way, and the Gaussian is estimated like the Gamma. `estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial's dispersion does not equal the scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
 
 ### Sampling
 
 [`sample_generator`](nemos.observation_models.Observations.sample_generator) draws from the distribution at a given mean. It takes a [JAX random key](https://docs.jax.dev/en/latest/random-numbers.html), so the same key and the same rate always give the same draw.
+
+These samples can be understood as potential simulated observations. For example, the following can be interpreted as potential observed calcium fluorescences with the given mean:
 
 ```{code-cell} ipython3
 import jax
@@ -423,7 +431,7 @@ print("Poisson:          ", [f.__name__ for f in poisson.glm_convexity_preservin
 print("NegativeBinomial: ", [f.__name__ for f in nb.glm_convexity_preserving_links])
 ```
 
-The Poisson keeps convexity with either one. The Negative Binomial, for a fixed `dispersion`, keeps it only with `exp`, and `softplus` loses it.
+The Poisson keeps convexity with either `exp` or `softplus`. The Negative Binomial, for a fixed `dispersion`, keeps it only with `exp`, and thus you should not use it with the `softplus` function.
 
 (obs-model-attributes)=
 ## Observation models as model attributes
