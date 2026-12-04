@@ -286,7 +286,7 @@ Observations and mean have the same shape, one entry per sample.
 gamma.log_likelihood(y, predicted_rate, scale=0.8)
 ```
 
-By default, the per-sample values are averaged together. How these values are aggregated is determined by the `aggregate_sample_scores` argument, which can be any function. For the total log-likelihood,
+By default, the per-sample values are averaged together. How these values are aggregated is determined by the `aggregate_sample_scores` argument, which can be any function. For the total log-likelihood, which information criteria such as the [AIC](../how_to_guide/compute_aic.md) use,
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
@@ -322,6 +322,8 @@ The other observation models have no scale.
 :::
 
 The scale $\phi$ sets the variance left over once the mean is fixed. {meth}`~nemos.observation_models.Observations.estimate_scale` estimates it from the residuals, correcting for the number of parameters in the model.
+
+A GLM calls this method after fitting and stores the result as `scale_`. When the mean comes from your own fit, you need the scale to simulate observations with `sample_generator` and to evaluate the log-likelihood.
 
 ```{code-cell} ipython3
 # the parameters free to vary in the model:
@@ -360,7 +362,9 @@ $$
 D(y, \hat{\mu}) = 2 \left[ \log p(y \mid y) - \log p(y \mid \hat{\mu}) \right].
 $$
 
-It is zero for a perfect fit and grows as the fit worsens, which makes it the natural residual for a non-Gaussian family: for the Gaussian it reduces to the sum of squared residuals. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample.
+It is zero for a perfect fit and grows as the fit worsens. For the Gaussian, it is the sum of squared residuals divided by the scale. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample, which shows the samples the model fits worst.
+
+The first term of $D$, $\log p(y \mid y)$, is the log-likelihood of a model that predicts every observation exactly. It depends only on the data and the family. For two models of the same family, fit to the same data with the same scale, this term cancels when the two deviances are subtracted, and the difference is twice the difference of their log-likelihoods. For two families, the first term differs, so their deviances cannot be compared.
 
 ```{code-cell} ipython3
 deviance = gamma.deviance(y, predicted_rate, scale=0.8)
@@ -373,6 +377,10 @@ print(deviance.sum())  # total residual deviance
 ### Pseudo-$R^2$
 
 The log-likelihood is unbounded, so its magnitude is not informative on its own. {meth}`~nemos.observation_models.Observations.pseudo_r2` compares the model to a null model that predicts the mean of `y` for every sample, giving a number close to 1 for a good fit and close to 0 for a model no better than the null.
+
+Pseudo-$R^2$ contrasts the model with the null model. The two scores differ in the quantity they contrast: McFadden's uses the log-likelihood, $1 - \text{LL}_\text{model} / \text{LL}_\text{null}$, and Cohen's uses the deviance, $1 - D_\text{model} / D_\text{null}$. For the Gaussian, Cohen's score equals the usual $R^2$.
+
+The null model is fit to the same data as the model, so pseudo-$R^2$ can compare fits across datasets.
 
 ```{code-cell} ipython3
 mcfadden = gamma.pseudo_r2(
@@ -477,7 +485,7 @@ and instantiates the object internally.
 type(model.observation_model)
 ```
 
-You can also pass an instance, which is the way to use an observation model that you implement yourself.
+You can also pass an instance. For the built-in observation models, the name and the instance are equivalent; an instance is the way to use an observation model that you implement yourself.
 
 ```{code-cell} ipython3
 model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
