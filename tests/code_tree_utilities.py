@@ -94,7 +94,8 @@ def _public_reachers(cls, find_targets, accessor="both"):
             for name, targets in reachable.items()
             if targets
             and not name.startswith("_")
-            and name.removesuffix(".setter") not in properties
+            # with "both", a property that reaches a target is kept, as before the split
+            and (accessor == "both" or name not in properties)
         }
     )
     return result
