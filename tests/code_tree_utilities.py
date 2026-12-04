@@ -121,6 +121,18 @@ def public_callers_of(cls, attr_name, target_methods, accessor="both"):
     return _public_reachers(cls, find_targets, accessor)
 
 
+WRITE_CALLS = {"setattr", "delattr", "object.__setattr__", "object.__delattr__"}
+
+
+def _is_write_call(node):
+    """Whether ``node`` is a call to one of ``WRITE_CALLS`` with an attribute-name argument."""
+    return (
+        isinstance(node, ast.Call)
+        and ast.unparse(node.func) in WRITE_CALLS
+        and len(node.args) > 1
+    )
+
+
 def _is_fit_state_name(name_node):
     """Whether ``name_node`` spells a fit-state name: a literal ending in ``_`` or ``<expr> + "_"``."""
     if isinstance(name_node, ast.Constant):
@@ -133,6 +145,7 @@ def _is_fit_state_name(name_node):
 
 
 def _is_none(value_node):
+    """Whether ``value_node`` is the literal ``None``."""
     return isinstance(value_node, ast.Constant) and value_node.value is None
 
 
@@ -162,18 +175,6 @@ def public_fit_state_writers(cls):
         return set()
 
     return sorted(_public_reachers(cls, find_targets))
-
-
-WRITE_CALLS = {"setattr", "delattr", "object.__setattr__", "object.__delattr__"}
-
-
-def _is_write_call(node):
-    """Whether ``node`` is a call to one of ``WRITE_CALLS`` with an attribute-name argument."""
-    return (
-        isinstance(node, ast.Call)
-        and ast.unparse(node.func) in WRITE_CALLS
-        and len(node.args) > 1
-    )
 
 
 def attribute_writes(cls, attr_name):
