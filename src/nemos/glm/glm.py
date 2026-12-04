@@ -695,8 +695,8 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
             else self._observation_model.extra_params.keys()
         )
 
+        self._validate_observation_class(observation)
         self._observation_model = observation
-        self._validate_observation_class(self.observation_model)
         self._invalidate_solver()
         self._validator = self._validator.with_observation_model(
             self._observation_model

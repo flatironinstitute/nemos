@@ -651,10 +651,8 @@ class GLMHMM(
             if getattr(self, "_observation_model", None) is None
             else self._observation_model.extra_params.keys()
         )
+        self._validator = self._validator.with_observation_model(observation)
         self._observation_model = observation
-        self._validator = self._validator.with_observation_model(
-            self._observation_model
-        )
         self._invalidate_solver()
         # set the new attrs and clear the old
         self._invalidate_fit_state()

@@ -1112,7 +1112,7 @@ PRIVATE_ATTR_SETTERS = {
 # this only works if all modules are imported
 # as done above via importlib.
 # the loop filters for nemos classes in every
-# module, then checks that the class as a property
+# module, then checks that the class has a property
 # that is settable with the name being one of the values
 # of the dict above.
 # sorting is necessary for xdist parallelization
