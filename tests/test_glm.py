@@ -4779,6 +4779,7 @@ class TestGammaGLM:
         model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
+        model.scale_ = np.ones_like(true_params.intercept)
         model.score(X, y)
 
     def test_simulate_glm(self, inv_link, request, glm_type, model_instantiation):
@@ -4820,7 +4821,7 @@ class TestGaussianGLM:
             glm_type + model_instantiation
         )
         model.inverse_link_function = inv_link
-        model.fit(X, y)
+        model.fit(X, y**2)
         if is_population_glm_type(glm_type):
             assert np.all(model.scale_ != 1)
         else:
@@ -4836,6 +4837,7 @@ class TestGaussianGLM:
         model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
+        model.scale_ = np.ones_like(true_params.intercept)
         model.score(X, y)
 
     def test_simulate_glm(self, inv_link, request, glm_type, model_instantiation):
