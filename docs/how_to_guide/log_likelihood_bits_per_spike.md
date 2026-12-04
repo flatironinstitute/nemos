@@ -26,7 +26,7 @@ $$
 \text{bits/spike} = \frac{\mathcal{L}_{\text{model}} - \mathcal{L}_{\text{null}}}{N_{\text{spikes}} \log 2},
 $$
 
-where both log-likelihoods are summed over all samples, and the $\log 2$ converts nats to bits.
+where both log-likelihoods are summed over all samples, and the $\log 2$ converts [nats](https://en.wikipedia.org/wiki/Nat_(unit)) to bits.
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
@@ -38,7 +38,7 @@ X, y = nmo.datasets.tuned_poisson(n_samples=500)
 model = nmo.glm.GLM().fit(X, y)
 ```
 
-Calling the [`score`](nemos.glm.GLM.score) on a fit model gives $\mathcal{L}_{\text{model}}$, while $\mathcal{L}_{\text{null}}$ can be computed directly by the observation model by constructing a prediction matrix that has the mean firing rate everywhere (see [](null-model-log-likelihood) for details). Both take `aggregate_sample_scores=jnp.sum`, so they are totals rather than per-sample averages.
+Calling the {meth}`~nemos.glm.GLM.score` on a fit model gives $\mathcal{L}_{\text{model}}$, while $\mathcal{L}_{\text{null}}$ can be computed directly by the observation model by constructing a prediction matrix that has the mean firing rate everywhere (see [](null-model-log-likelihood) for details). Both take `aggregate_sample_scores=jnp.sum`, so they are totals rather than per-sample averages.
 
 ```{code-cell} ipython3
 ll_model = model.score(X, y, aggregate_sample_scores=jnp.sum)

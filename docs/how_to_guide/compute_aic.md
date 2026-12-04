@@ -20,7 +20,7 @@ nemos_tags:
 (compute-aic)=
 # Compute the AIC
 
-Adding predictors can only raise the log-likelihood, so a comparison between fits of different size must account for the number of parameters. Akaike's information criterion penalizes the log-likelihood by two nats per parameter,
+Adding predictors can only raise the log-likelihood, so a comparison between fits of different size must account for the number of parameters. Akaike's information criterion penalizes the log-likelihood by two [nats](https://en.wikipedia.org/wiki/Nat_(unit)) per parameter,
 
 $$
 \text{AIC} = -2\mathcal{L} + 2k,
@@ -43,7 +43,7 @@ import nemos as nmo
 
 ## Poisson GLM
 
-The AIC is defined on the total log-likelihood, but by default, [`score`](nemos.glm.GLM.score) and [`log_likelihood`](nemos.observation_models.Observations.log_likelihood) reduce the per-sample log-likelihoods with the mean. To get the value we need, pass `aggregate_sample_scores=jnp.sum`:
+The AIC is defined on the total log-likelihood, but by default, {meth}`~nemos.glm.GLM.score` and {meth}`~nemos.observation_models.Observations.log_likelihood` reduce the per-sample log-likelihoods with the mean. To get the value we need, pass `aggregate_sample_scores=jnp.sum`:
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_poisson(n_samples=500)
@@ -67,7 +67,7 @@ print("AIC:", -2 * ll + 2 * n_params)
 
 ## Gamma GLM
 
-The Gamma estimates its scale from the residuals of the fitted mean, so it is a parameter of its own and $k$ gains one. [`estimate_scale`](nemos.observation_models.Observations.estimate_scale) is the call the fit makes internally: it takes the residual degrees of freedom, the number of samples minus the number of mean parameters, and returns the same value as `scale_`.
+The Gamma estimates its scale from the residuals of the fitted mean, so it is a parameter of its own and $k$ gains one. {meth}`~nemos.observation_models.Observations.estimate_scale` is the call the fit makes internally: it takes the residual degrees of freedom, the number of samples minus the number of mean parameters, and returns the same value as `scale_`.
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)
@@ -83,7 +83,7 @@ print("estimate_scale:", scale)
 print("model.scale_:", model.scale_)
 ```
 
-The scale enters the log-likelihood, so it has to be passed explicitly when scoring from the observation model.
+The scale enters the log-likelihood, so it has to be passed explicitly when scoring from the observation model. As for the Poisson, pass `aggregate_sample_scores=jnp.sum` to get the total.
 
 ```{code-cell} ipython3
 ll = obs.log_likelihood(y, rate, scale=scale, aggregate_sample_scores=jnp.sum)
@@ -101,7 +101,7 @@ print("AIC:", -2 * ll + 2 * n_params)
 
 ## Categorical GLM
 
-The [`ClassifierGLM`](nemos.glm.ClassifierGLM) predicts one probability per class, so its parameters form a `(n_features, n_classes)` matrix. The observation model takes the observations one-hot encoded and the rate as log-probabilities, which is what [`predict_proba`](nemos.glm.ClassifierGLM.predict_proba) returns by default.
+The {class}`~nemos.glm.ClassifierGLM` predicts one probability per class, so its parameters form a `(n_features, n_classes)` matrix. The observation model takes the observations one-hot encoded and the rate as log-probabilities, which is what {meth}`~nemos.glm.ClassifierGLM.predict_proba` returns by default. As for the Poisson, pass `aggregate_sample_scores=jnp.sum` to get the total.
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_categorical(n_samples=500, n_classes=3)

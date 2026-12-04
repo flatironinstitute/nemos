@@ -32,7 +32,7 @@ warnings.filterwarnings(
 (observation-models)=
 # Observation Models
 
-An `Observations` instance models one distribution of the [exponential family](https://en.wikipedia.org/wiki/Exponential_family). Given observations and a predicted mean it returns the statistics of that distribution.
+An {class}`~nemos.observation_models.Observations` instance models one distribution of the [exponential family](https://en.wikipedia.org/wiki/Exponential_family). Given observations and a predicted mean it returns the statistics of that distribution.
 
 ```{image} ../assets/observation_model_scheme.svg
 :alt: An Observations instance takes the observations y and a predicted mean and scale, and returns the log-likelihood, the deviance, the pseudo-R2, an estimate of the scale, and samples drawn from the distribution it models.
@@ -44,7 +44,7 @@ An `Observations` instance models one distribution of the [exponential family](h
 :class: only-dark
 ```
 
-Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) use it to define their loss function and to compute model statistics and store the object as an attribute, so you can access it directly.
+Models such as {class}`~nemos.glm.GLM` and {class}`~nemos.glm_hmm.GLMHMM` use it to define their loss function and to compute model statistics and store the object as an attribute, so you can access it directly.
 
 This page describes the object itself, which is of interest if you are writing a model of your own, or if you want these statistics for a model you fit elsewhere.
 
@@ -57,12 +57,12 @@ This page describes the object itself, which is of interest if you are writing a
 
 | Observation model | Data modeled |
 | --- | --- |
-| [`PoissonObservations`](nemos.observation_models.PoissonObservations) | spike counts |
-| [`NegativeBinomialObservations`](nemos.observation_models.NegativeBinomialObservations) | overdispersed counts |
-| [`GammaObservations`](nemos.observation_models.GammaObservations) | positive continuous, e.g. calcium traces |
-| [`GaussianObservations`](nemos.observation_models.GaussianObservations) | unbounded continuous |
-| [`BernoulliObservations`](nemos.observation_models.BernoulliObservations) | binary events |
-| [`CategoricalObservations`](nemos.observation_models.CategoricalObservations) | one of $K$ labels |
+| {class}`~nemos.observation_models.PoissonObservations` | spike counts |
+| {class}`~nemos.observation_models.NegativeBinomialObservations` | [overdispersed](https://en.wikipedia.org/wiki/Overdispersion) counts |
+| {class}`~nemos.observation_models.GammaObservations` | positive continuous, e.g. calcium traces |
+| {class}`~nemos.observation_models.GaussianObservations` | unbounded continuous, e.g. LFP |
+| {class}`~nemos.observation_models.BernoulliObservations` | binary events, e.g. binary choices |
+| {class}`~nemos.observation_models.CategoricalObservations` | one of $K$ labels, e.g. a choice among $K$ options |
 
 ## Usage
 
@@ -135,7 +135,7 @@ The first two moments of $Y$ are both obtained by differentiating $k$. The mean 
 
 $$
 \mu = \mathbb{E}[Y] = k'(\theta),
-$$
+$$ (obs-eq-mean)
 
 and the variance is
 
@@ -143,7 +143,7 @@ $$
 \operatorname{var}(Y) = \frac{k''(\theta)}{a(\phi)}.
 $$
 
-The mean determines $\theta$ through the first identity, so the variance can be expressed as a function of the mean alone, $\operatorname{var}(Y) = V(\mu)/a(\phi)$, with $V = k'' \circ (k')^{-1}$ the variance function.
+The mean determines $\theta$ through {eq}`obs-eq-mean`, so the variance can be expressed as a function of the mean alone, $\operatorname{var}(Y) = V(\mu)/a(\phi)$, with $V = k'' \circ (k')^{-1}$ the variance function.
 
 Both identities follow from differentiating the integral of the density under the parameter; the argument is worked out in Chapter 3, "Properties of distributions in the exponential family", of [Dobson & Barnett (2018)](#ref-dobson-barnett-2018).
 
@@ -268,7 +268,7 @@ print(gamma)
 (obs-methods)=
 ## Methods
 
-All `Observations` instance methods accept the `predicted_rate` and any additional parameters (e.g., Negative Binomial's `dispersion`, Gamma's `scale`) as inputs.
+All {class}`~nemos.observation_models.Observations` instance methods accept the `predicted_rate` and any additional parameters (e.g., Negative Binomial's `dispersion`, Gamma's `scale`) as inputs.
 
 The variance of the Negative Binomial is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
 
@@ -283,7 +283,7 @@ predicted_rate = glm.predict(X)
 
 ### Log-likelihood
 
-[`log_likelihood`](nemos.observation_models.Observations.log_likelihood) computes the mean log-likelihood of the observations given the predicted mean and the scale: the higher this value, the more probable the observations and thus the better the prediction.
+{meth}`~nemos.observation_models.Observations.log_likelihood` computes the mean log-likelihood of the observations given the predicted mean and the scale: the higher this value, the more probable the observations and thus the better the prediction.
 
 Observations and mean have the same shape, one entry per sample.
 
@@ -310,7 +310,7 @@ per_sample = gamma.log_likelihood(
 per_sample.shape
 ```
 
-The [`likelihood`](nemos.observation_models.Observations.likelihood) method returns the exponential of the same quantity, and accepts the same arguments.
+The {meth}`~nemos.observation_models.Observations.likelihood` method returns the exponential of the same quantity, and accepts the same arguments.
 
 :::{admonition} Objective function
 :class: note
@@ -320,7 +320,7 @@ A model objective is minimized, so what a model optimizes is the negative log-li
 
 ### Scale estimation
 
-The scale $\phi$ sets the variance left over once the mean is fixed. [`estimate_scale`](nemos.observation_models.Observations.estimate_scale) estimates it from the residuals, correcting for the number of parameters in the model.
+The scale $\phi$ sets the variance left over once the mean is fixed. {meth}`~nemos.observation_models.Observations.estimate_scale` estimates it from the residuals, correcting for the number of parameters in the model.
 
 ```{code-cell} ipython3
 # the parameters free to vary in the model:
@@ -343,7 +343,7 @@ The Bernoulli, the Categorical and the Negative Binomial behave the same way, an
 
 ### Sampling
 
-[`sample_generator`](nemos.observation_models.Observations.sample_generator) draws from the distribution at a given mean. It takes a [JAX random key](https://docs.jax.dev/en/latest/random-numbers.html), so the same key and the same rate always give the same draw.
+{meth}`~nemos.observation_models.Observations.sample_generator` draws from the distribution at a given mean. It takes a [JAX random key](https://docs.jax.dev/en/latest/random-numbers.html), so the same key and the same rate always give the same draw.
 
 These samples can be understood as potential simulated observations. For example, the following can be interpreted as potential observed calcium fluorescences with the given mean:
 
@@ -355,13 +355,13 @@ gamma.sample_generator(jax.random.key(0), predicted_rate, scale=0.8)[:10]
 
 ### Deviance
 
-The [deviance](https://en.wikipedia.org/wiki/Deviance_(statistics)) measures how far the model is from a saturated model, one that fits every observation exactly:
+The [deviance](https://en.wikipedia.org/wiki/Deviance_(statistics)) measures how far the model is from a perfect (or "saturated") model, one that fits every observation exactly:
 
 $$
 D(y, \hat{\mu}) = 2 \left[ \log p(y \mid y) - \log p(y \mid \hat{\mu}) \right].
 $$
 
-It is zero for a perfect fit and grows as the fit worsens, which makes it the natural residual for a non-Gaussian family: for the Gaussian it reduces to the sum of squared residuals. [`deviance`](nemos.observation_models.Observations.deviance) returns one value per sample.
+It is zero for a perfect fit and grows as the fit worsens, which makes it the natural residual for a non-Gaussian family: for the Gaussian it reduces to the sum of squared residuals. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample.
 
 ```{code-cell} ipython3
 deviance = gamma.deviance(y, predicted_rate, scale=0.8)
@@ -373,7 +373,7 @@ print(deviance.sum())  # total residual deviance
 (pseudo-r2)=
 ### Pseudo-$R^2$
 
-The log-likelihood is unbounded, so its magnitude is not informative on its own. [`pseudo_r2`](nemos.observation_models.Observations.pseudo_r2) compares the model to a null model that predicts the mean of `y` for every sample, giving a number close to 1 for a good fit and close to 0 for a model no better than the null.
+The log-likelihood is unbounded, so its magnitude is not informative on its own. {meth}`~nemos.observation_models.Observations.pseudo_r2` compares the model to a null model that predicts the mean of `y` for every sample, giving a number close to 1 for a good fit and close to 0 for a model no better than the null.
 
 ```{code-cell} ipython3
 mcfadden = gamma.pseudo_r2(

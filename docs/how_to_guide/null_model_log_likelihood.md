@@ -40,7 +40,7 @@ The null rate is the mean of `y`, repeated at every sample,
 null_rate = jnp.full_like(y, y.mean())
 ```
 
-and [`log_likelihood`](nemos.observation_models.Observations.log_likelihood) evaluates it like any other rate.
+and {meth}`~nemos.observation_models.Observations.log_likelihood` evaluates it like any other rate.
 
 ```{code-cell} ipython3
 ll_null = obs.log_likelihood(y, null_rate)
