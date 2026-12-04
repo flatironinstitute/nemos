@@ -364,7 +364,7 @@ $$
 
 It is zero for a perfect fit and grows as the fit worsens. For the Gaussian, it is the sum of squared residuals divided by the scale. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample, which shows the samples the model fits worst.
 
-The first term of $D$, $\log p(y \mid y)$, is the log-likelihood of a model that predicts every observation exactly. It depends only on the data and the family. For two models of the same family, fit to the same data with the same scale, this term cancels when the two deviances are subtracted, and the difference is twice the difference of their log-likelihoods. For two families, the first term differs, so their deviances cannot be compared.
+The first term of $D$, $\log p(y \mid y)$, is the log-likelihood of a model that predicts every observation exactly. It depends only on the data and the family. For two models of the same family, fit to the same data with the same scale, this term cancels when the two deviances are subtracted, and the difference is twice the difference of their log-likelihoods. **For two different families, the first term differs, so their deviances cannot be compared.**
 
 ```{code-cell} ipython3
 deviance = gamma.deviance(y, predicted_rate, scale=0.8)
@@ -376,9 +376,11 @@ print(deviance.sum())  # total residual deviance
 (pseudo-r2)=
 ### Pseudo-$R^2$
 
-The log-likelihood is unbounded, so its magnitude is not informative on its own. {meth}`~nemos.observation_models.Observations.pseudo_r2` compares the model to a null model that predicts the mean of `y` for every sample, giving a number close to 1 for a good fit and close to 0 for a model no better than the null.
+The log-likelihood is unbounded, so its magnitude is not informative on its own; {meth}`~nemos.observation_models.Observations.pseudo_r2` is an alternative score, normalized between 0 and 1[^negative-pseudo-r2]: the larger the score, the better the model. The normalization compares the model with a baseline that predicts the mean of `y` at every sample, called the null model. The pseudo-$R^2$ approaches 1 when the model predicts the observations much better than the null model, and drops towards 0 when it predicts them no better than the null model.
 
-Pseudo-$R^2$ contrasts the model with the null model. The two scores differ in the quantity they contrast: McFadden's uses the log-likelihood, $1 - \text{LL}_\text{model} / \text{LL}_\text{null}$, and Cohen's uses the deviance, $1 - D_\text{model} / D_\text{null}$. For the Gaussian, Cohen's score equals the usual $R^2$.
+[^negative-pseudo-r2]: On a test set, the pseudo-$R^2$ can be negative, a sign of overfitting.
+
+The two scores differ in the quantity they contrast: McFadden's uses the log-likelihood, $1 - \text{LL}_\text{model} / \text{LL}_\text{null}$, and Cohen's uses the deviance, $1 - D_\text{model} / D_\text{null}$. For the Gaussian, Cohen's score equals the usual $R^2$.
 
 The null model is fit to the same data as the model, so pseudo-$R^2$ can compare fits across datasets.
 
@@ -390,6 +392,16 @@ cohen = gamma.pseudo_r2(y, predicted_rate, score_type="pseudo-r2-Cohen", scale=0
 
 print(mcfadden, cohen)
 ```
+
+:::{admonition} Interpreting a gap between McFadden's and Cohen's scores
+:class: note
+
+Both scores measure how much of the gap between the null model and a reference model the fitted model closes. They differ in the reference. Cohen's reference is a model that predicts every observation exactly. McFadden's is a model with a log-likelihood of 0, which for binary data is again a perfect prediction, so for the Bernoulli the two scores coincide.
+
+For continuous data, such as the Gamma, a perfect prediction has a far higher likelihood than any realistic model, and the gap to it is large. Cohen's score is then low even for a model clearly better than the null, as in the example above.
+
+To compare models, use one score type throughout.
+:::
 
 (obs-class-attributes)=
 ## Class attributes
