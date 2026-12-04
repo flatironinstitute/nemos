@@ -4762,7 +4762,7 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.fit(X, y)
         if is_population_glm_type(glm_type):
             assert np.all(model.scale_ != 1)
@@ -4776,7 +4776,7 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
         model.score(X, y)
@@ -4788,7 +4788,7 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         if is_population_glm_type(glm_type):
             model.feature_mask = jnp.ones((X.shape[1], y.shape[1]))
             model.scale_ = jnp.ones((y.shape[1]))
@@ -4819,7 +4819,7 @@ class TestGaussianGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.fit(X, y)
         if is_population_glm_type(glm_type):
             assert np.all(model.scale_ != 1)
@@ -4833,7 +4833,7 @@ class TestGaussianGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
         model.score(X, y)

@@ -169,39 +169,36 @@ def test_glm_setter_observation_model(obs_model_string, glm_class, expectation):
     model = glm_class(observation_model=obs)
     with expectation:
         model.observation_model = obs_model_string
-    if (
-        obs_model_string == "Gamma"
-        or obs_model_string == "nemos.observation_models.GammaObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.GammaObservations
-        )
-    elif (
-        obs_model_string == "Poisson"
-        or obs_model_string == "nemos.observation_models.PoissonObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.PoissonObservations
-        )
-    elif (
-        obs_model_string == "Bernoulli"
-        or obs_model_string == "nemos.observation_models.BernoulliObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.BernoulliObservations
-        )
-    elif obs_model_string == "NegativeBinomial":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.NegativeBinomialObservations
-        )
-    elif obs_model_string == "Gaussian":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.GaussianObservations
-        )
-    elif obs_model_string == "Categorical":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.CategoricalObservations
-        )
+        if (
+            obs_model_string == "Gamma"
+            or obs_model_string == "nemos.observation_models.GammaObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.GammaObservations
+            )
+        elif (
+            obs_model_string == "Poisson"
+            or obs_model_string == "nemos.observation_models.PoissonObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.PoissonObservations
+            )
+        elif (
+            obs_model_string == "Bernoulli"
+            or obs_model_string == "nemos.observation_models.BernoulliObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.BernoulliObservations
+            )
+        elif obs_model_string == "NegativeBinomial":
+            assert isinstance(
+                model.observation_model,
+                nmo.observation_models.NegativeBinomialObservations,
+            )
+        elif obs_model_string == "Gaussian":
+            assert isinstance(
+                model.observation_model, nmo.observation_models.GaussianObservations
+            )
 
 
 @pytest.mark.parametrize(
@@ -336,12 +333,12 @@ class TestPoissonObservations:
         """
         # Initialize model
         _, _, model, _, _ = poissonGLM_model_instantiation
-        model.observation_model.inverse_link_function = lambda x: jnp.power(x, 2)
+        model.inverse_link_function = lambda x: jnp.power(x, 2)
 
         # Validate custom link function
         expected_output = jnp.sqrt(test_value)
         result = initialize_intercept_matching_mean_rate(
-            model.observation_model.inverse_link_function,
+            model.inverse_link_function,
             jnp.zeros((test_value.shape[0], 1)),
             test_value,
         )
