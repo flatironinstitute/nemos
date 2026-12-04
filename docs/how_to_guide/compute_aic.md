@@ -30,7 +30,7 @@ with $\mathcal{L}$ the total log-likelihood and $k$ the number of parameters the
 
 For computing $k$, we should include parameters from both the model and the observation model:
 - A GLM estimates the mean through the coefficients and the intercept.
-- NeMoS's observation models are all exponential-family distributions, which are specified by their mean and, for some families, by a scale: for example, the Gamma and the Gaussian have one, while the Poisson, the Bernoulli and the Categorical do not. For those observation models with a scale, the GLM fits it afterwards, from the residuals of the fitted mean.
+- Some observation models have one extra parameter besides the mean: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The Poisson, the Bernoulli and the Categorical have none. When the GLM fits the extra parameter, it counts in $k$: the scale is estimated after the fit from the residuals, the dispersion jointly with the mean.
 
 Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The first route is pedagogical: it spells out every step, including the scale estimation that a fit performs internally.
 
@@ -57,7 +57,7 @@ print("observation model:", ll)
 print("model.score:", model.score(X, y, aggregate_sample_scores=jnp.sum))
 ```
 
-The Poisson scale is fixed at 1, so the parameters are the coefficients and the intercept.
+The Poisson has no extra parameter, so the parameters are the coefficients and the intercept.
 
 ```{code-cell} ipython3
 n_params = model.coef_.size + model.intercept_.size

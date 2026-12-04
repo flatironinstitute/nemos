@@ -32,7 +32,9 @@ warnings.filterwarnings(
 (observation-models)=
 # Observation Models
 
-An {class}`~nemos.observation_models.Observations` instance models one distribution of the [exponential family](https://en.wikipedia.org/wiki/Exponential_family). Given observations and a predicted mean it returns the statistics of that distribution.
+In NeMoS, an {class}`~nemos.observation_models.Observations` object is the model component that specifies the distribution of the observations given the model prediction. For example, {class}`~nemos.observation_models.PoissonObservations` is a common choice for spike counts, and {class}`~nemos.observation_models.GammaObservations` for positive continuous signals such as calcium traces.
+
+Its methods take the observations, the predicted mean and, for some families, one extra parameter, and compute the log-likelihood and other statistics of the distribution, or draw samples from it.
 
 ```{image} ../assets/observation_model_scheme.svg
 :alt: An Observations instance takes the observations y and a predicted mean and scale, and returns the log-likelihood, the deviance, the pseudo-R2, an estimate of the scale, and samples drawn from the distribution it models.
@@ -44,16 +46,20 @@ An {class}`~nemos.observation_models.Observations` instance models one distribut
 :class: only-dark
 ```
 
-Models such as {class}`~nemos.glm.GLM` and {class}`~nemos.glm_hmm.GLMHMM` use it to define their loss function and to compute model statistics and store the object as an attribute, so you can access it directly.
+Models such as {class}`~nemos.glm.GLM` and {class}`~nemos.glm_hmm.GLMHMM` store an `Observations` object as an attribute and use it to define their loss function and to compute model statistics. You can access it directly as `model.observation_model`.
 
-This page describes the object itself, which is of interest if you are writing a model of your own, or if you want these statistics for a model you fit elsewhere.
+The rest of this page is organized as follows:
+
+- [Usage](obs-usage) shows minimal examples of using {class}`~nemos.observation_models.Observations` objects in your own code.
+- [Background](obs-background) explains the math behind these objects.
+- The remaining sections document each method and class attribute in detail.
 
 ```{contents}
 :local:
 :depth: 2
 ```
 
-## Supported Noise Distributions
+## Supported Distributions
 
 | Observation model | Data modeled |
 | --- | --- |
@@ -64,17 +70,18 @@ This page describes the object itself, which is of interest if you are writing a
 | {class}`~nemos.observation_models.BernoulliObservations` | binary events, e.g. binary choices |
 | {class}`~nemos.observation_models.CategoricalObservations` | one of $K$ labels, e.g. a choice among $K$ options |
 
+(obs-usage)=
 ## Usage
 
 ### In a model
 
-A model takes its observation model by name, or as an object. See [Observation models as model attributes](obs-model-attributes) for more details.
+A model takes its observation model by name, or as an object, and stores an `Observations` instance as `model.observation_model`, so the [methods](obs-methods) on this page can be called from the model. See [Observation models as model attributes](obs-model-attributes) for more details.
 
 ```{code-cell} ipython3
 import nemos as nmo
 
 model = nmo.glm.GLM(observation_model="Gamma")
-model
+model.observation_model
 ```
 
 ### On its own
@@ -94,7 +101,13 @@ For a guide to all the methods and attributes, see [Methods](obs-methods) and [C
 (obs-usage-own-fit)=
 ### In your own fit
 
-The negative log-likelihood is a loss that any JAX optimizer can minimize, for parameters of any structure. For example, with [Optimistix](https://docs.kidger.site/optimistix/):
+:::{admonition} Advanced
+:class: attention
+
+This section is for users writing their own model or fitting algorithm.
+:::
+
+You can also use NeMoS `Observations` objects in your own models, independent of the rest of the package. The negative log-likelihood is a loss that any JAX optimizer can minimize, for parameters of any structure. For example, with [Optimistix](https://docs.kidger.site/optimistix/):
 
 ```{code-cell} ipython3
 import jax.numpy as jnp
@@ -119,59 +132,27 @@ solution = optx.minimise(
 solution.value
 ```
 
+(obs-background)=
 ## Background
 
-### The exponential family
-
-A distribution belongs to the exponential family when its density can be written as
-
-$$
-f(y; \theta, \phi) = h(y, \phi) \exp\left( a(\phi) \left[ y\theta - k(\theta) \right] \right),
-$$
-
-with $\theta$ the canonical parameter, $k$ the cumulant function, $\phi$ the scale, and $h$ the factor that normalizes the density.
-
-The first two moments of $Y$ are both obtained by differentiating $k$. The mean is
-
-$$
-\mu = \mathbb{E}[Y] = k'(\theta),
-$$ (obs-eq-mean)
-
-and the variance is
-
-$$
-\operatorname{var}(Y) = \frac{k''(\theta)}{a(\phi)}.
-$$
-
-The mean determines $\theta$ through {eq}`obs-eq-mean`, so the variance can be expressed as a function of the mean alone, $\operatorname{var}(Y) = V(\mu)/a(\phi)$, with $V = k'' \circ (k')^{-1}$ the variance function.
-
-Both identities follow from differentiating the integral of the density under the parameter; the argument is worked out in Chapter 3, "Properties of distributions in the exponential family", of [Dobson & Barnett (2018)](#ref-dobson-barnett-2018).
+This section explains how NeMoS parametrizes each distribution. It is relevant for users who plan to use `Observations` objects in their own code.
 
 ### The parametrization used here
 
-Every method below takes the mean of the distribution as its `predicted_rate` argument, named after the spike-count case where $\mu$ is a firing rate. To map back to the textbook parametrization, recover the canonical parameter by inverting $\mu = k'(\theta)$.
+Every method takes the mean of the distribution, $\mu$, as its `predicted_rate` argument, named after the spike-count case where $\mu$ is a firing rate. Some families have one extra parameter, which the methods take as a keyword argument: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The class attribute [`extra_params`](obs-extra-params) describes them.
 
-The families with an extra parameter take it as a keyword argument: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The class attribute [`extra_params`](obs-extra-params) describes them.
+| Distribution | $\mu$ | Range of $\mu$ | Extra parameter | Variance |
+| --- | --- | --- | --- | --- |
+| Poisson | rate | $(0, \infty)$ | none | $\mu$ |
+| Negative Binomial | mean | $(0, \infty)$ | `dispersion` | $\mu + \text{dispersion} \cdot \mu^2$ |
+| Gamma | mean | $(0, \infty)$ | `scale` $\phi$ | $\phi\mu^2$ |
+| Gaussian | mean | $(-\infty, \infty)$ | `scale` $\phi$ | $\phi$ |
+| Bernoulli | success probability | $(0, 1)$ | none | $\mu(1 - \mu)$ |
+| Categorical | probability $\mu_k$ of each label | $(0, 1)$ | none | $\mu_k(1 - \mu_k)$ for each label |
 
 Any model that produces a predicted mean can use these objects, however that mean was obtained.
 
-:::{dropdown} Can $\mu = k'(\theta)$ always be inverted?
-:color: info
-:icon: info
-
-Yes, for every family here. Differentiating twice gives $k''(\theta) = a(\phi)\operatorname{var}(Y)$, which is positive wherever $a(\phi) > 0$ and $\operatorname{var}(Y) > 0$. So $k'$ is strictly increasing, and it maps the canonical parameter onto the range of $\mu$ one to one.
-:::
-
-The mean, $\mu$, and scale, $\phi$, have a different interpretation under each observation model:
-
-| Distribution | $\mu$ | Range of $\mu$ | $\phi$ |
-| --- | --- | --- | --- |
-| Poisson | rate $\lambda$ | $(0, \infty)$ | fixed to 1 |
-| Negative Binomial | mean | $(0, \infty)$ | fixed to 1; the dispersion is a separate parameter |
-| Gamma | mean | $(0, \infty)$ | $1/\phi$ the shape, $\mu\phi$ the scale |
-| Gaussian | mean | $(-\infty, \infty)$ | variance $\sigma^2$ |
-| Bernoulli | success probability $p$ | $(0, 1)$ | fixed to 1 |
-| Categorical | probability $\mu_k$ of each label | $(0, 1)$ | fixed to 1 |
+The variance grows differently with the mean in each family: it is constant for the Gaussian, proportional to the mean for the Poisson, and proportional to its square for the Gamma. The Negative Binomial adds "$\text{dispersion} \cdot \mu^2$" to the Poisson variance.
 
 The Categorical methods take $\log \mu_k$ rather than $\mu_k$, which is what `log_softmax` produces, because fitting in log space is numerically more stable.
 
@@ -248,7 +229,21 @@ Since $y$ is one-hot encoded, multiplying $[\log\mu_1, \ldots, \log\mu_K]$ eleme
 :color: info
 :icon: info
 
-The Negative Binomial variance is $\mu + \mu^2/r$, with $r$ the shape, the reciprocal of the dispersion. A scale would have to let the variance be written as $V(\mu)/a(r)$, with one variance function $V$ shared by every $r$. That cannot be done here, so unless $r$ is fixed the Negative Binomial does not conform to the exponential family.
+For the Gamma and the Gaussian, up to terms that do not depend on $\mu$, the log-likelihood is
+
+$$
+-\frac{1}{\phi}\left(\frac{y}{\mu} + \log\mu\right) \quad \text{and} \quad -\frac{(y - \mu)^2}{2\phi}.
+$$
+
+The scale $\phi$ multiplies the whole $\mu$-dependent part, so changing it rescales the log-likelihood without moving its maximum. The mean that maximizes the likelihood does not depend on the scale: a model can fit the mean first and estimate $\phi$ afterwards from the residuals, which is what {meth}`~nemos.observation_models.Observations.estimate_scale` does.
+
+For the Negative Binomial, the $\mu$-dependent part is
+
+$$
+y\log\mu - (y + r)\log(\mu + r),
+$$
+
+with $r$ the reciprocal of the dispersion. Here $r$ enters inside the logarithm, and the mean that maximizes the likelihood changes with it. The dispersion is therefore fitted together with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
 :::
 
 ## Initialization
@@ -320,6 +315,12 @@ A model objective is minimized, so what a model optimizes is the negative log-li
 
 ### Scale estimation
 
+:::{admonition} Only applies to the Gamma and the Gaussian
+:class: note
+
+The other observation models have no scale.
+:::
+
 The scale $\phi$ sets the variance left over once the mean is fixed. {meth}`~nemos.observation_models.Observations.estimate_scale` estimates it from the residuals, correcting for the number of parameters in the model.
 
 ```{code-cell} ipython3
@@ -333,13 +334,11 @@ dof_resid = n_samples - n_parameters
 gamma.estimate_scale(y, predicted_rate, dof_resid=dof_resid)
 ```
 
-The Poisson has no scale to estimate: it is fixed at 1 by the family, and the method returns 1 whatever the data.
+This method always returns 1 when called by the other classes.
 
-```{code-cell} ipython3
-poisson.estimate_scale(y, predicted_rate, dof_resid=dof_resid)
-```
-
-The Bernoulli, the Categorical and the Negative Binomial behave the same way, and the Gaussian is estimated like the Gamma. `estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial's dispersion does not equal the scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
+:::{attention}
+`estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial's dispersion does not equal the scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
+:::
 
 ### Sampling
 
@@ -388,6 +387,34 @@ print(mcfadden, cohen)
 ## Class attributes
 
 `extra_params`, `rate_range` and `glm_convexity_preserving_links` are class attributes: their value depends only on the observation model class.
+
+```{code-cell} ipython3
+---
+tags: [hide-input]
+mystnb:
+  markdown_format: myst
+---
+import re
+
+from IPython.display import Markdown
+from nemos._observation_model_builder import (
+    AVAILABLE_OBSERVATION_MODELS,
+    instantiate_observation_model,
+)
+
+rows = [
+    "| distribution | `extra_params` | `rate_range` | `glm_convexity_preserving_links` |",
+    "| --- | --- | --- | --- |",
+]
+for name in AVAILABLE_OBSERVATION_MODELS:
+    obs = instantiate_observation_model(name)
+    extra = ", ".join(obs.extra_params) or "-"
+    rate = ", ".join(f"{b:g}" for b in obs.rate_range).replace("inf", r"\infty")
+    links = ", ".join(f.__name__ for f in obs.glm_convexity_preserving_links)
+    distribution = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+    rows.append(f"| {distribution} | {extra} | $({rate})$ | {links} |")
+Markdown("\n".join(rows))
+```
 
 (obs-extra-params)=
 ### `extra_params`
@@ -444,7 +471,7 @@ model = nmo.glm.GLM(observation_model="Gamma")
 model.observation_model
 ```
 
-and instantiates the object internally, so the attribute is the object itself and all the methods above are reachable from the model.
+and instantiates the object internally.
 
 ```{code-cell} ipython3
 type(model.observation_model)
@@ -456,8 +483,3 @@ You can also pass an instance, which is the way to use an observation model that
 model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
 model.observation_model
 ```
-
-## References
-
-(ref-dobson-barnett-2018)=
-Dobson, A. J., & Barnett, A. G. (2018). *An introduction to generalized linear models* (4th ed.). Chapman and Hall/CRC. https://www.routledge.com/An-Introduction-to-Generalized-Linear-Models/Dobson-Barnett/p/book/9781138741515
