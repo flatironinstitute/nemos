@@ -1237,6 +1237,7 @@ class TestGLM:
         loaded_params = loaded_model.get_params()
         fit_state = loaded_model._get_fit_state()
         fit_state.pop("solver_state_")
+        fit_state.pop("stochastic_fit_summary_")
         loaded_params.update(fit_state)
 
         # Assert matching keys and values
@@ -1438,6 +1439,7 @@ class TestGLM:
             loaded_params = loaded_model.get_params()
             fit_state = loaded_model._get_fit_state()
             fit_state.pop("solver_state_")
+            fit_state.pop("stochastic_fit_summary_")
             loaded_params.update(fit_state)
             # a remapped observation model brings its own extra-parameter attributes, unset
             for k in loaded_model.observation_model.extra_params:
