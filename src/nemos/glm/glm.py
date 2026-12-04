@@ -268,10 +268,10 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
     stochastic_fit_summary_ :
         Summary of the most recent stochastic training run, including the
         final pass and batch indices and any callback stop reason.
-    scale_:
-        Scale parameter for the model. The scale parameter is the constant :math:`\Phi`, for which
-        :math:`\text{Var} \left( y \right) = \Phi V(\mu)`. This parameter, together with the estimate
-        of the mean :math:`\mu` fully specifies the distribution of the activity :math:`y`.
+    scale_, dispersion_ (optional):
+        Extra parameters of the observation model distribution, set only if the
+        distribution requires them: Gaussian and Gamma set ``scale_``,
+        NegativeBinomial sets ``dispersion_``.
     dof_resid_:
         Degrees of freedom for the residuals.
 
@@ -497,9 +497,9 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self.intercept_ = None
         self.coef_ = None
         self.solver_state_ = None
-        self.scale_ = None
         self.dof_resid_ = None
         self.aux_ = None
+        self.stochastic_fit_summary_ = None
         self._solver = None
 
     @property
@@ -637,9 +637,14 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         ValueError
             If a callable is non-differentiable or returns an unsupported type.
         """
-        self._inverse_link_function = resolve_inverse_link_function(
+        new = resolve_inverse_link_function(
             inverse_link_function, self._observation_model
         )
+        if new is getattr(self, "_inverse_link_function", None):
+            return
+        self._inverse_link_function = new
+        self._invalidate_fit_state()
+        self._invalidate_solver()
 
     @property
     def observation_model(self) -> Union[None, obs.Observations]:
@@ -675,22 +680,42 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
             (e.g. ``CategoricalObservations`` is rejected by ``GLM``).
         """
         if isinstance(observation, str):
-            self._observation_model = instantiate_observation_model(observation)
-            self._validate_observation_class(self.observation_model)
-            self._invalidate_solver()
-            self._validator = self._validator.with_observation_model(
-                self._observation_model
-            )
+            observation = instantiate_observation_model(observation)
+        else:
+            # check that the model has the required attributes
+            # and that the attribute can be called
+            obs.check_observation_model(observation)
+
+        # the obs model is unchanged
+        if (
+            hasattr(self, "_observation_model")
+            and type(observation) is self._observation_model.__class__
+        ):
             return
-        # check that the model has the required attributes
-        # and that the attribute can be called
-        obs.check_observation_model(observation)
+
+        previous_extra = (
+            []
+            if getattr(self, "_observation_model", None) is None
+            else self._observation_model.extra_params.keys()
+        )
+
+        self._validate_observation_class(observation)
         self._observation_model = observation
-        self._validate_observation_class(self.observation_model)
         self._invalidate_solver()
         self._validator = self._validator.with_observation_model(
             self._observation_model
         )
+        self._invalidate_fit_state()
+        obs_extras = [
+            k + "_"
+            for k in self._observation_model.extra_params
+            if (k + "_") not in self._get_fit_state().keys()
+        ]
+        for key in obs_extras:
+            setattr(self, key, None)
+        for key in previous_extra:
+            if key not in self._observation_model.extra_params:
+                delattr(self, key + "_")
 
     def _check_is_fit(self, needs_obs_params: bool = True):
         """Ensure the instance has been fitted.
@@ -1276,10 +1301,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self._set_model_params(params)
 
         self.dof_resid_ = self._estimate_resid_degrees_of_freedom(X)
-        extras = self._validator.filter_obs_params(self._get_param_dict())
-        self.scale_ = self.observation_model.estimate_scale(
-            y, self._predict(params, data), dof_resid=self.dof_resid_, **extras
-        )
+        self._set_separable_params(params, data, y)
 
         # note that this will include an error value, which is not the same as
         # the output of loss. I believe it's the output of
@@ -1419,7 +1441,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         # Preprocess sample batch (cast to jax, drop nans, etc.)
         sample_X, sample_y = self._preprocess_inputs(raw_sample_X, raw_sample_y)
 
-        if not self._has_constant_scale():
+        if self._has_separable_extra_params():
             warnings.warn(
                 "`stochastic_fit()` will not populate `scale_` for observation models whose scale"
                 " depends on the data (e.g., Gamma, Gaussian), and `score()` will raise after this fit."
@@ -1482,18 +1504,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self.aux_ = aux
         self.stochastic_fit_summary_ = ctx.to_summary()
 
-        # instead of keeping it as None, for some observation models we can set the scale_ easily
-        if self._has_constant_scale():
-            # for these families `estimate_scale` ignores `y`, `predicted_rate`, and `dof_resid`
-            # the sample batch and `dof_resid=1.0` are placeholders just to satisfy the shared signature
-            extras = self._validator.filter_obs_params(self._get_param_dict())
-            self.scale_ = self.observation_model.estimate_scale(
-                sample_y,
-                self._predict(params, sample_X),
-                dof_resid=1.0,
-                **extras,
-            )
-        else:
+        if self._has_separable_extra_params():
             # TODO: estimate residual dof and data-dependent scale after stochastic_fit
             self.scale_ = None
         self.dof_resid_ = None
@@ -1540,25 +1551,9 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
                 " Effective batch size is determined by the data loader."
             )
 
-    def _has_constant_scale(self) -> bool:
-        """
-        Whether the observation model's scale is independent of the data.
-
-        When True, ``stochastic_fit`` can populate ``scale_`` without a
-        finalization pass over the data. When False (Gamma, Gaussian),
-        ``scale_`` is left unset.
-
-        Quick fix until a streaming residual d.o.f. and scale estimation is added.
-        """
-        return isinstance(
-            self.observation_model,
-            (
-                obs.PoissonObservations,
-                obs.BernoulliObservations,
-                obs.CategoricalObservations,
-                obs.NegativeBinomialObservations,
-            ),
-        )
+    def _has_separable_extra_params(self) -> bool:
+        """Whether the observation model declares extra parameters that are estimated post-hoc."""
+        return any(p.separable for p in self.observation_model.extra_params.values())
 
     def _set_model_params(self, params: GLMParams[jnp.ndarray]):
         """Unpack and store params pytree to coef_ and intercept_.
@@ -1572,6 +1567,14 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self.intercept_: jnp.ndarray = user_params.pop("intercept")
         for k in user_params.keys():
             setattr(self, k + "_", user_params[k])
+
+    def _set_separable_params(self, params: GLMParams, data, y: jnp.ndarray):
+        """Estimate the separable parameters of the observation model post-hoc and store them."""
+        if self._has_separable_extra_params():
+            extras = self._validator.filter_obs_params(self._get_param_dict())
+            self.scale_ = self.observation_model.estimate_scale(
+                y, self._predict(params, data), dof_resid=self.dof_resid_, **extras
+            )
 
     @support_pynapple(conv_type="jax")
     def simulate(
@@ -1909,10 +1912,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         self.dof_resid_ = self._estimate_resid_degrees_of_freedom(
             X, n_samples=n_samples
         )
-        extras = self._validator.filter_obs_params(self._get_param_dict())
-        self.scale_ = self.observation_model.estimate_scale(
-            y, self._predict(updated_params, data), dof_resid=self.dof_resid_, **extras
-        )
+        self._set_separable_params(updated_params, data, y)
 
         return self._validator.from_model_params(updated_params), updated_state
 
@@ -2010,7 +2010,7 @@ class GLM(BaseRegressor[GLMUserParams, GLMParams, GLMValidator]):
         # initialize saving dictionary
         fit_attrs = self._get_fit_state()
         fit_attrs.pop("solver_state_")
-        fit_attrs.pop("stochastic_fit_summary_", None)
+        fit_attrs.pop("stochastic_fit_summary_")
         string_attrs = ["inverse_link_function"]
 
         self._save_params(filename, fit_attrs, string_attrs)

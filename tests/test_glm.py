@@ -196,16 +196,21 @@ def test_get_fit_attrs(
     expected_state = {
         "coef_": None,
         "intercept_": None,
-        "scale_": None,
         "solver_state_": None,
         "dof_resid_": None,
         "aux_": None,
+        "stochastic_fit_summary_": None,
+        **{k + "_": None for k in model.observation_model.extra_params},
     }
     assert model._get_fit_state() == expected_state
     model.fit(X, y)
     assert not model._has_aux
+    # only stochastic_fit sets the summary
+    assert model.stochastic_fit_summary_ is None
     assert all(
-        val is not None for key, val in model._get_fit_state().items() if key != "aux_"
+        val is not None
+        for key, val in model._get_fit_state().items()
+        if key not in ("aux_", "stochastic_fit_summary_")
     )
     assert model._get_fit_state().keys() == expected_state.keys()
 
@@ -1135,7 +1140,6 @@ class TestGLM:
                         3,
                     ),
                     "intercept_": jnp.array([1.0]),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                 },
@@ -1148,7 +1152,6 @@ class TestGLM:
                 {
                     "coef_": jnp.zeros((3, 1)),
                     "intercept_": jnp.array([1.0]),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                 },
@@ -1159,7 +1162,6 @@ class TestGLM:
                 {
                     "coef_": jnp.zeros((3, 2, 1)),
                     "intercept_": jnp.array([1.0]),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                     "classes": np.array([2, 3]),
@@ -1171,7 +1173,6 @@ class TestGLM:
                 {
                     "coef_": jnp.zeros((3, 2, 1)),
                     "intercept_": jnp.ones((2, 1)),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                     "classes": np.array([2, 3]),
@@ -1223,7 +1224,11 @@ class TestGLM:
         model = model_class(**clean_kwargs)
 
         initial_params = model.get_params()
-        # set fit states
+        # set fit states, plus one attribute per extra parameter of the observation model
+        fit_state_attrs = {
+            **fit_state_attrs,
+            **{k + "_": 2.0 for k in model.observation_model.extra_params},
+        }
         for key, val in fit_state_attrs.items():
             setattr(model, key, val)
             initial_params[key] = val
@@ -1237,6 +1242,7 @@ class TestGLM:
         loaded_params = loaded_model.get_params()
         fit_state = loaded_model._get_fit_state()
         fit_state.pop("solver_state_")
+        fit_state.pop("stochastic_fit_summary_")
         loaded_params.update(fit_state)
 
         # Assert matching keys and values
@@ -1305,7 +1311,6 @@ class TestGLM:
                         3,
                     ),
                     "intercept_": jnp.array([1.0]),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                 },
@@ -1317,7 +1322,6 @@ class TestGLM:
                         (3, 1),
                     ),
                     "intercept_": jnp.array([1.0]),
-                    "scale_": 2.0,
                     "dof_resid_": 3,
                     "aux_": None,
                 },
@@ -1421,7 +1425,11 @@ class TestGLM:
         )
 
         initial_params = model.get_params()
-        # set fit states
+        # set fit states, plus one attribute per extra parameter of the observation model
+        fit_state_attrs = {
+            **fit_state_attrs,
+            **{k + "_": 2.0 for k in model.observation_model.extra_params},
+        }
         for key, val in fit_state_attrs.items():
             setattr(model, key, val)
             initial_params[key] = val
@@ -1436,7 +1444,11 @@ class TestGLM:
             loaded_params = loaded_model.get_params()
             fit_state = loaded_model._get_fit_state()
             fit_state.pop("solver_state_")
+            fit_state.pop("stochastic_fit_summary_")
             loaded_params.update(fit_state)
+            # a remapped observation model brings its own extra-parameter attributes, unset
+            for k in loaded_model.observation_model.extra_params:
+                initial_params.setdefault(k + "_", None)
 
             # Assert matching keys and values
             assert initial_params.keys() == loaded_params.keys(), (
@@ -1731,7 +1743,7 @@ _PYTREE_X_FACTORIES = [
 
 
 class TestNormalizeUserParams:
-    """Unit tests for ``GLM._normalize_user_params`` (the ``fit_intercept=False`` seam)."""
+    """Unit tests for ``GLM._normalize_user_params`` (the ``fit_intercept=False`` path)."""
 
     @pytest.mark.filterwarnings("error::UserWarning")
     def test_fit_intercept_true_is_passthrough(self, poissonGLM_model_instantiation):
@@ -2438,7 +2450,8 @@ class TestGLMObservationModel:
         assert np.allclose(model.intercept_, model_tree.intercept_)
         assert np.allclose(model.score(X, y), model_tree.score(X_tree, y))
         assert np.allclose(model.predict(X), model_tree.predict(X_tree))
-        assert np.allclose(model.scale_, model_tree.scale_)
+        for k in model.observation_model.extra_params:
+            assert np.allclose(getattr(model, k + "_"), getattr(model_tree, k + "_"))
 
     ####################
     # Test model.score #
@@ -2662,13 +2675,11 @@ class TestGLMObservationModel:
         state = model.initialize_optimizer_and_state(params, X, y)
         assert model.coef_ is None
         assert model.intercept_ is None
-        if "gamma" not in model_instantiation and "gaussian" not in model_instantiation:
-            # gamma model instantiation sets the scale
-            assert model.scale_ is None
+        assert model.dispersion_ is None
         _, _ = model.update(params, state, X[:batch_size], y[:batch_size])
         assert model.coef_ is not None
         assert model.intercept_ is not None
-        assert model.scale_ is not None
+        assert model.dispersion_ is not None
 
     #######################
     # Test model.simulate #
@@ -4152,23 +4163,25 @@ def test_update_params_are_finite(
 
     params = model.initialize_params(X, y)
     state = model.initialize_optimizer_and_state(params, X, y)
+    extra = model.observation_model.extra_params
     assert model.coef_ is None
     assert model.intercept_ is None
-    if "gamma" not in model_instantiation and "gaussian" not in model_instantiation:
-        # gamma model instantiation sets the scale
-        assert model.scale_ is None
+    # jointly fitted extra params are set only by update; separable ones may be preset by the fixture
+    assert all(
+        getattr(model, k + "_") is None for k, p in extra.items() if not p.separable
+    )
 
     # take an update step using the initialized state
     _, _ = model.update(params, state, X, y)
 
     assert model.coef_ is not None
     assert model.intercept_ is not None
-    assert model.scale_ is not None
+    assert all(getattr(model, k + "_") is not None for k in extra)
 
     # parameters should not have NaN
     assert jnp.all(jnp.isfinite(model.coef_))
     assert jnp.all(jnp.isfinite(model.intercept_))
-    assert jnp.all(jnp.isfinite(model.scale_))
+    assert all(jnp.all(jnp.isfinite(getattr(model, k + "_"))) for k in extra)
 
 
 @pytest.mark.parametrize("glm_type", _UPDATE_GLM_TYPES)
@@ -4756,7 +4769,7 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.fit(X, y)
         if is_population_glm_type(glm_type):
             assert np.all(model.scale_ != 1)
@@ -4770,9 +4783,10 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
+        model.scale_ = np.ones_like(true_params.intercept)
         model.score(X, y)
 
     def test_simulate_glm(self, inv_link, request, glm_type, model_instantiation):
@@ -4782,7 +4796,7 @@ class TestGammaGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         if is_population_glm_type(glm_type):
             model.feature_mask = jnp.ones((X.shape[1], y.shape[1]))
             model.scale_ = jnp.ones((y.shape[1]))
@@ -4813,8 +4827,8 @@ class TestGaussianGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
-        model.fit(X, y)
+        model.inverse_link_function = inv_link
+        model.fit(X, y**2)
         if is_population_glm_type(glm_type):
             assert np.all(model.scale_ != 1)
         else:
@@ -4827,9 +4841,10 @@ class TestGaussianGLM:
         X, y, model, true_params, firing_rate = request.getfixturevalue(
             glm_type + model_instantiation
         )
-        model.observation_model.inverse_link_function = inv_link
+        model.inverse_link_function = inv_link
         model.coef_ = true_params.coef
         model.intercept_ = true_params.intercept
+        model.scale_ = np.ones_like(true_params.intercept)
         model.score(X, y)
 
     def test_simulate_glm(self, inv_link, request, glm_type, model_instantiation):
