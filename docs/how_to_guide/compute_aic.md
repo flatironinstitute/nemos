@@ -28,7 +28,9 @@ $$
 
 with $\mathcal{L}$ the total log-likelihood and $k$ the number of parameters the fit estimates. Among models compared on the same observations, the one with the lowest AIC is preferred.
 
-An exponential-family distribution is specified by its mean and, for some families, by a scale: for example, the Gamma and the Gaussian have one, while the Poisson, the Bernoulli and the Categorical fix it at 1. A GLM estimates the mean through the coefficients and the intercept, and the scale afterwards, from the residuals of the fitted mean. Both count as model parameters when computing $k$.
+For computing $k$, we should include parameters from both the model and the observation model:
+- A GLM estimates the mean through the coefficients and the intercept.
+- NeMoS's observation models are all exponential-family distributions, which are specified by their mean and, for some families, by a scale: for example, the Gamma and the Gaussian have one, while the Poisson, the Bernoulli and the Categorical do not. For those observation models with a scale, the GLM fits it afterwards, from the residuals of the fitted mean.
 
 Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The first route is pedagogical: it spells out every step, including the scale estimation that a fit performs internally.
 
@@ -41,7 +43,7 @@ import nemos as nmo
 
 ## Poisson GLM
 
-[`score`](nemos.glm.GLM.score) and [`log_likelihood`](nemos.observation_models.Observations.log_likelihood) reduce the per-sample log-likelihoods with `aggregate_sample_scores`, which defaults to their mean. The AIC is defined on the total, so pass `jnp.sum`.
+The AIC is defined on the total log-likelihood, but by default, [`score`](nemos.glm.GLM.score) and [`log_likelihood`](nemos.observation_models.Observations.log_likelihood) reduce the per-sample log-likelihoods with the mean. To get the value we need, pass `aggregate_sample_scores=jnp.sum`:
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_poisson(n_samples=500)
