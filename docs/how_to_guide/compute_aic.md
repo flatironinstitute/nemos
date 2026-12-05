@@ -32,7 +32,7 @@ For computing $k$, we should include parameters from both the model and the obse
 - A GLM estimates the mean through the coefficients and the intercept.
 - Some observation models have one extra parameter besides the mean: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The Poisson, the Bernoulli and the Categorical have none. When the GLM fits the extra parameter, it counts in $k$: the scale is estimated after the fit from the residuals, the dispersion jointly with the mean.
 
-Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The first route is pedagogical: it spells out every step, including the scale estimation that a fit performs internally.
+Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The first way is pedagogical: it shows how the log-likelihood is computed from the observations, the mean (the output of `predict`), and the extra parameters of the observation model.
 
 ```{code-cell} ipython3
 import jax
