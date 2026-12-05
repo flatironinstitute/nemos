@@ -385,22 +385,21 @@ The two scores differ in the quantity they contrast: McFadden's uses the log-lik
 The null model is fit to the same data as the model, so pseudo-$R^2$ can compare fits across datasets.
 
 ```{code-cell} ipython3
-mcfadden = gamma.pseudo_r2(
-    y, predicted_rate, score_type="pseudo-r2-McFadden", scale=0.8
-)
-cohen = gamma.pseudo_r2(y, predicted_rate, score_type="pseudo-r2-Cohen", scale=0.8)
+X_counts, y_counts = nmo.datasets.tuned_poisson(n_samples=500)
+poisson_glm = nmo.glm.GLM().fit(X_counts, y_counts)
+rate = poisson_glm.predict(X_counts)
+
+mcfadden = poisson.pseudo_r2(y_counts, rate, score_type="pseudo-r2-McFadden")
+cohen = poisson.pseudo_r2(y_counts, rate, score_type="pseudo-r2-Cohen")
 
 print(mcfadden, cohen)
 ```
 
-:::{admonition} Interpreting a gap between McFadden's and Cohen's scores
-:class: note
+:::{warning}
+Do not use McFadden's score for the Gamma and the Gaussian; use Cohen's score instead, for two reasons:
 
-Both scores measure how much of the gap between the null model and a reference model the fitted model closes. They differ in the reference. Cohen's reference is a model that predicts every observation exactly. McFadden's is a model with a log-likelihood of 0, which for binary data is again a perfect prediction, so for the Bernoulli the two scores coincide.
-
-For continuous data, such as the Gamma, a perfect prediction has a far higher likelihood than any realistic model, and the gap to it is large. Cohen's score is then low even for a model clearly better than the null, as in the example above.
-
-To compare models, use one score type throughout.
+- McFadden's score can turn negative, and then a better model gets a lower score. This happens when the log-likelihood is positive, which is possible for continuous data because a density can exceed 1.
+- Cohen's score does not depend on the scale.
 :::
 
 (obs-class-attributes)=
