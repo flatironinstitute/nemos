@@ -54,7 +54,3 @@ bits_per_spike = (ll_model - ll_null) / (y.sum() * jnp.log(2))
 
 print("bits/spike:", bits_per_spike)
 ```
-
-:::{warning}
-The score is undefined for a neuron that never fires, where `y.sum()` is zero.
-:::
