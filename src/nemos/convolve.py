@@ -39,15 +39,26 @@ def _fft_valid_conv(basis_col: NDArray, signal: NDArray) -> jnp.ndarray:
     length is FFT-friendly at a negligible memory cost (typically < 1%). The length is a
     pure function of the (static) input shapes, so it is computed at trace time and this
     stays ``jit``- and GPU-compatible.
+
+    A NaN in ``signal`` is handled as in the direct convolution: only the outputs whose
+    window contains the NaN sample are NaN. A transform would spread a single NaN to
+    every output, so NaNs are zeroed before the transform and the outputs that depend on
+    them are set back to NaN afterwards.
     """
     n_signal = signal.shape[0]
     n_kernel = basis_col.shape[0]
+    n_valid = max(n_signal - n_kernel + 1, 0)
     n_fft = int(next_fast_len(n_signal + n_kernel - 1))
-    full = jnp.fft.irfft(
-        jnp.fft.rfft(signal, n_fft) * jnp.fft.rfft(basis_col, n_fft), n_fft
-    )
+    is_nan = jnp.isnan(signal)
+    signal_fft = jnp.fft.rfft(jnp.where(is_nan, 0.0, signal), n_fft)
+    full = jnp.fft.irfft(signal_fft * jnp.fft.rfft(basis_col, n_fft), n_fft)
     # "valid" region: only where the two fully overlap.
-    return full[n_kernel - 1 : n_signal]
+    valid = full[n_kernel - 1 : n_signal]
+    # Output ``k`` depends on ``signal[k : k + n_kernel]``. ``nan_count[i]`` counts the
+    # NaNs in ``signal[:i]``, so a window holds a NaN when the count grows across it.
+    nan_count = jnp.pad(jnp.cumsum(is_nan), (1, 0))
+    has_nan = nan_count[n_kernel : n_kernel + n_valid] > nan_count[:n_valid]
+    return jnp.where(has_nan, jnp.nan, valid)
 
 
 # FFT counterpart of `_CORR_VEC`. The two-level vmap reduces each call to 1D operands (a
@@ -788,6 +799,12 @@ def create_convolutional_predictor(
     backend selection (``use_fft=None``) cannot inspect device placement and falls back
     to the direct convolution. If you need the FFT path while tracing, do not rely on the
     auto-detection: pass ``use_fft=True`` explicitly.
+
+    The FFT and the direct convolution agree up to floating-point round-off. A NaN in
+    ``time_series`` gives NaN in the same outputs on both paths, namely those whose
+    window contains it. Outputs that are exactly zero with the direct convolution can be
+    of the order of machine precision with the FFT, so code that looks for exact zeros
+    in the result should pass ``use_fft=False``.
 
     """
     # apply checks

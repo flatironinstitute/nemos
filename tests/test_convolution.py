@@ -795,6 +795,71 @@ def test_fft_overlap_save_convolve(
     np.testing.assert_allclose(np.array(result), expected, rtol=1e-5, atol=1e-5)
 
 
+@pytest.mark.parametrize(
+    "nan_samples",
+    [
+        [0],  # first sample
+        [49],  # last sample
+        [12],
+        [3, 4, 20],
+        [9, 10, 26],  # around the block edges of the overlap-save path
+    ],
+)
+@pytest.mark.parametrize("fft_path", ["unbatched", "full_fft", "overlap_save"])
+def test_fft_nan_matches_direct(nan_samples, fft_path):
+    """A NaN in the input makes NaN only the outputs whose window contains it, on every
+    FFT path, as the direct convolution does."""
+    key = jax.random.PRNGKey(0)
+    array = np.array(jax.random.normal(key, shape=(50, 4)))
+    eval_basis = jax.random.normal(key, shape=(7, 3))
+    # NaNs in one channel only: the other channels must stay finite
+    array[nan_samples, 1] = np.nan
+
+    if fft_path == "unbatched":
+        result = convolve._unbatched_convolve(
+            jnp.asarray(array), eval_basis, convolve._CORR_VEC_FFT
+        )
+    elif fft_path == "full_fft":
+        result = convolve._fft_convolve(jnp.asarray(array), eval_basis, 2, 1)
+    else:
+        result = convolve._fft_overlap_save_convolve(
+            jnp.asarray(array), eval_basis, 16, 2, 1
+        )
+    expected = numpy_tensor_convolve(array, np.array(eval_basis))
+
+    # the naive implementation leaves finite rows, so the comparison is not trivial
+    assert np.isnan(expected).any() and not np.isnan(expected[:, 1]).all()
+    np.testing.assert_array_equal(np.isnan(np.array(result)), np.isnan(expected))
+    np.testing.assert_allclose(np.array(result), expected, rtol=1e-5, atol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "conv_kwargs",
+    [{}, {"batch_size_channels": 1}, {"batch_size_samples": 64}],
+)
+def test_create_convolutional_predictor_nan_rows_same_with_fft(conv_kwargs):
+    """With a NaN in the time series, ``use_fft=True`` returns NaN in the same rows as
+    the direct convolution and the same values everywhere else."""
+    basis_matrix = np.random.default_rng(0).normal(size=(40, 3))
+    time_series = np.zeros((200, 2))
+    time_series[60] = 1.0
+    time_series[150, 0] = np.nan
+
+    direct = convolve.create_convolutional_predictor(
+        basis_matrix, time_series, use_fft=False, **conv_kwargs
+    )
+    fft = convolve.create_convolutional_predictor(
+        basis_matrix, time_series, use_fft=True, **conv_kwargs
+    )
+
+    nan_direct = np.isnan(np.array(direct))
+    # the channel without NaN is NaN only where the predictor is padded
+    assert nan_direct[:, 0].sum() > nan_direct[:, 1].sum() > 0
+    assert not nan_direct[:, 0].all()
+    np.testing.assert_array_equal(np.isnan(np.array(fft)), nan_direct)
+    np.testing.assert_allclose(np.array(fft), np.array(direct), rtol=1e-5, atol=1e-5)
+
+
 def _shaped_noop(array, eval_basis, *args, **kwargs):
     """Zero-valued stand-in for a convolution, shaped like a ``"valid"`` result.
 
