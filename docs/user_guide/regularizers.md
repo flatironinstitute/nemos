@@ -37,7 +37,13 @@ jax.config.update("jax_enable_x64", True)
 
 A `Regularizer` object implements the machinery for penalizing a loss function and for supporting non-smooth optimization.
 
-Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store one such object as an attribute and use it to turn their loss into the objective they minimize. This page describes the object itself, which you need if you want to penalize a loss of your own, or to know which solvers a penalty allows.
+Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store one such object as an attribute and use it to define their penalized loss. You can access it directly as `model.regularizer`.
+
+The rest of this page is organized as follows:
+
+- [Usage](regularizers-usage) shows minimal examples of using `Regularizer` objects in a model and in your own code.
+- [Background](regularizers-background) explains the math behind these objects.
+- The remaining sections document the attributes and methods, the choice of which parameters to penalize, and how to set the strength.
 
 ```{contents}
 :local:
@@ -49,16 +55,17 @@ Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store
 | Regularizer | Penalty | Effect on the coefficients | Default solver |
 | --- | --- | --- | --- |
 | [`UnRegularized`](nemos.regularizer.UnRegularized) | none | none | `LBFGS` |
-| [`Ridge`](nemos.regularizer.Ridge) | squared $\ell_2$ norm | shrinkage | `LBFGS` |
-| [`Lasso`](nemos.regularizer.Lasso) | $\ell_1$ norm | sparsity | `ProximalGradient` |
-| [`ElasticNet`](nemos.regularizer.ElasticNet) | weighted sum of the two | shrinkage and sparsity | `ProximalGradient` |
-| [`GroupLasso`](nemos.regularizer.GroupLasso) | $\ell_2$ norm of each group of coefficients | group sparsity | `ProximalGradient` |
+| [`Ridge`](nemos.regularizer.Ridge) | squared $\ell_2$ norm | {nemos-examples}`shrinkage <regularizer=Ridge>` | `LBFGS` |
+| [`Lasso`](nemos.regularizer.Lasso) | $\ell_1$ norm | {nemos-examples}`sparsity <regularizer=Lasso>` | `ProximalGradient` |
+| [`ElasticNet`](nemos.regularizer.ElasticNet) | weighted sum of the two | {nemos-examples}`shrinkage and sparsity <regularizer=ElasticNet>` | `ProximalGradient` |
+| [`GroupLasso`](nemos.regularizer.GroupLasso) | $\ell_2$ norm of each group of coefficients | {nemos-examples}`group sparsity <regularizer=GroupLasso>` | `ProximalGradient` |
 
+(regularizers-usage)=
 ## Usage
 
 ### In a model
 
-A model takes its regularizer by name, or as an object, and the strength as a separate argument. See [Regularizers as model attributes](regularizers-model-attributes).
+A model takes its regularizer by name, or as an object, and the strength as a separate argument. Pass an object when the class takes an argument, such as the [`GroupLasso` mask](regularizers-initialization).
 
 ```{code-cell} ipython3
 import nemos as nmo
@@ -122,6 +129,7 @@ With a dict of parameters, the penalty applies to every leaf, including the inte
 
 For a smooth penalty, such as Ridge, [`penalized_loss`](regularizers-penalized-loss) returns an objective that any JAX optimizer can minimize, as in the [observation models usage](obs-usage-own-fit).
 
+(regularizers-background)=
 ## Background
 
 ### The penalized objective
@@ -139,15 +147,6 @@ $f$ is the model's loss, which for a GLM is the negative log-likelihood of the o
 Every panel below gives $P$ for a strength $\alpha$ shared by all the coefficients. The strength can also be set per coefficient or per group, which the [per-parameter strengths guide](finegrained_regularization) covers.
 
 ::::{tab-set}
-
-:::{tab-item} UnRegularized
-
-$$
-P(\beta) = 0
-$$
-
-The objective is the loss itself, and the proximal operator is the identity.
-:::
 
 :::{tab-item} Ridge
 
@@ -187,13 +186,22 @@ $$
 The norm is not squared, so the penalty is non-differentiable where a whole group is zero: a group can be set to zero as a block, all of its coefficients at once. The $\sqrt{p_g}$ factor makes the strength comparable across groups of different sizes. The partition is set by the `mask` attribute, and the strength is one value per group.
 :::
 
+:::{tab-item} UnRegularized
+
+$$
+P(\beta) = 0
+$$
+
+The objective is the loss itself.
+:::
+
 ::::
 
 ### Smooth and non-smooth penalties
 
 The Ridge penalty is differentiable everywhere, so the penalized objective can be minimized by any gradient-based solver.
 
-The other penalties are not differentiable at zero, so a solver cannot use the gradient of $P$. One way to minimize such an objective is to take a gradient-based step on the smooth part $f$, and then apply to the updated parameters the proximal operator of the penalty,
+The other penalties are not differentiable at zero, so a solver cannot use the gradient of $P$. One way to minimize such an objective is to take a gradient-based step on the smooth part $f$, and then apply to the updated parameters the [proximal operator](https://en.wikipedia.org/wiki/Proximal_operator) of the penalty,
 
 $$
 \operatorname{prox}_{s P}(x) = \underset{u}{\operatorname{argmin}} \; \frac{1}{2} \lVert u - x \rVert_2^2 + s \, P(u),
@@ -203,6 +211,7 @@ with $s$ the step size. Solvers like proximal gradient and proximal Newton itera
 
 For this reason a `Regularizer` implements two methods: one that penalizes a loss, used in smooth optimization, and one that returns the proximal operator of the penalty, used in non-smooth optimization.
 
+(regularizers-initialization)=
 ## Initialization
 
 Most regularizers take no argument at initialization.
@@ -221,7 +230,9 @@ print(elastic_net)
 
 The strength is not set at initialization. It is an argument of the methods below, and a model passes down its own `regularizer_strength` when it calls them, so the same regularizer object can be used at any strength.
 
-[`GroupLasso`](nemos.regularizer.GroupLasso) takes the group structure, as a mask with one row per group.
+[`GroupLasso`](nemos.regularizer.GroupLasso) takes the group structure as a mask, a pytree of arrays matching the parameters. A parameter leaf of shape `leaf.shape` has a mask leaf of shape `(n_groups, *leaf.shape)`, whose entry `[g, ...]` is 1 if the coefficient belongs to group `g` and 0 otherwise.
+
+For a single array of five coefficients, the mask is one array of shape `(n_groups, 5)`, one row per group.
 
 ```{code-cell} ipython3
 import numpy as np
@@ -233,6 +244,20 @@ mask[1, [1, 2, 4]] = 1
 
 group_lasso = nmo.regularizer.GroupLasso(mask=mask)
 group_lasso.mask
+```
+
+For a dict of arrays, the mask is a dict with the same keys. Every leaf has the same `n_groups` rows, so a group may collect coefficients from several leaves.
+
+```{code-cell} ipython3
+# parameters {"f1": array of 3, "f2": array of 2}
+# group 0 holds f1[0] and f2[1], group 1 holds f1[1], f1[2] and f2[0]
+mask_tree = {"f1": np.zeros((2, 3)), "f2": np.zeros((2, 2))}
+mask_tree["f1"][0, 0] = 1
+mask_tree["f2"][0, 1] = 1
+mask_tree["f1"][1, [1, 2]] = 1
+mask_tree["f2"][1, 0] = 1
+
+nmo.regularizer.GroupLasso(mask=mask_tree).mask
 ```
 
 Each feature may belong to at most one group, and a feature left out of every row is unpenalized. Leaving the mask out is allowed too: it is then built from the parameters at fit time, one group per parameter leaf.
@@ -284,14 +309,12 @@ The number of features the mask covers must match the parameters, which is check
 The examples below penalize the mean squared difference between the observations and a linear prediction,
 
 $$
-f(\beta) = \frac{1}{N} \sum_{n=1}^{N} \left( y_n - x_n^\top \beta \right)^2,
+f(\beta) = \frac{1}{N} \sum_{n=1}^{N} w_n \left( y_n - x_n^\top \beta \right)^2,
 $$
 
-with data generated from five coefficients, two of which are zero. The loss concatenates the leaves of the parameters, so the same function works whether they are one array or a pytree of arrays.
+with data generated from five coefficients, two of which are zero. The loss takes the data as positional arguments, and the per-sample weights $w_n$ as a keyword argument, with $w_n = 1$ by default.
 
 ```{code-cell} ipython3
-import jax
-
 np.random.seed(123)
 
 n_samples, n_features = 100, 5
@@ -300,9 +323,9 @@ beta_true = jnp.array([2.0, -1.0, 0.0, 0.0, 0.5])
 y = X @ beta_true + 0.1 * np.random.normal(size=n_samples)
 
 
-def loss(beta):
-    """Mean squared difference between observations and prediction."""
-    return jnp.mean((y - X @ jnp.concatenate(jax.tree.leaves(beta))) ** 2)
+def loss(beta, X, y, weights=1.0):
+    """Weighted mean squared difference between observations and prediction."""
+    return jnp.mean(weights * (y - X @ beta) ** 2)
 
 
 beta = jnp.zeros(n_features)
@@ -318,26 +341,25 @@ penalty = ridge.penalty_fn(beta, strength=0.1)
 penalty(beta_true)
 ```
 
-The parameters appear twice. The first call uses their structure to match the strength to the coefficients; the second is the point where $P$ is evaluated.
-
 (regularizers-penalized-loss)=
 ### Penalized loss
 
-[`penalized_loss`](nemos.regularizer.Regularizer.penalized_loss) takes $f$ and returns $\mathcal{L} = f + P$, the objective written at the top of this page.
+[`penalized_loss`](nemos.regularizer.Regularizer.penalized_loss) takes $f$ and returns $\mathcal{L} = f + P$, the objective written at the top of this page. $f$ can be any loss with signature `loss(params, *args, **kwargs)` that returns a scalar, or a tuple `(scalar, aux)`, and the objective has the same signature. `params` can be any pytree of arrays: an array, a dict of arrays, or an [`equinox.Module`](https://docs.kidger.site/equinox/api/module/module/), which can also restrict the penalty to some of its leaves (see [Choosing what to regularize](regularizers-choosing-what-to-regularize)). [Usage](regularizers-usage) shows a loss over a dict of parameters.
 
 ```{code-cell} ipython3
 objective = ridge.penalized_loss(loss, beta, strength=0.1)
 
-print("loss:      ", loss(beta_true))
-print("objective: ", objective(beta_true))
+print("loss:      ", loss(beta_true, X, y))
+print("objective: ", objective(beta_true, X, y))
+
+# keyword arguments are passed to the loss as well
+weights = jnp.linspace(0.5, 1.5, n_samples)
+print("weighted:  ", objective(beta_true, X, y, weights=weights))
 ```
-
-The loss may return a scalar, or a tuple of a scalar and an auxiliary value, for example a loss that also returns diagnostics. The penalty is added to the scalar, and the auxiliary value is returned unchanged.
-
 
 ### Proximal operator
 
-[`get_proximal_operator`](nemos.regularizer.Regularizer.get_proximal_operator) returns the proximal operator of the penalty, at the strength given. It is called as `prox(params, hyperparams, scaling)`: `scaling` multiplies the strength, and is the step size in a proximal gradient step; `hyperparams` is ignored and exists to match the signature proximal solvers expect.
+[`get_proximal_operator`](nemos.regularizer.Regularizer.get_proximal_operator) returns the proximal operator of the penalty, at the strength given. It is called as `prox(params, hyperparams, scaling)`: `scaling` multiplies the strength, and is the step size in a proximal gradient step; `hyperparams` is ignored and exists to match the signature proximal solvers expect. It returns parameters with the same structure as `params`.
 
 ```{code-cell} ipython3
 prox = lasso.get_proximal_operator(beta, strength=0.1)
@@ -361,42 +383,6 @@ lasso.check_solver("LBFGS")
 A solver of your own is declared compatible with [`allow_solver`](nemos.regularizer.Regularizer.allow_solver), which adds its name to the class-level list. See the [custom solver guide](../how_to_guide/custom_solvers.md) for how to write one.
 
 
-## Pytree parameters
-
-The `Regularizer` methods are fully compatible with PyTree-structured parameters.
-
-To demonstrate that, we can split the five coefficients into two feature groups and store them in a dictionary.
-
-```{code-cell} ipython3
-beta_tree = {"f1": jnp.zeros(3), "f2": jnp.zeros(2)}
-beta_tree_true = {"f1": beta_true[:3], "f2": beta_true[3:]}
-
-loss(beta_tree_true)
-```
-
-The penalty is summed over the leaves.
-
-```{code-cell} ipython3
-print("PyTree compatible penalization machinery:")
-print("Penalty: ",
-    ridge.penalty_fn(beta_tree_true, strength=0.1)(beta_tree_true)
-)
-
-print("Penalized loss: ",
-    ridge.penalized_loss(loss, beta_tree_true, strength=0.1)(beta_tree_true)
-)
-```
-
-The proximal operator returns a pytree of the same structure, holding the shrunk parameters.
-
-```{code-cell} ipython3
-lasso_prox = lasso.get_proximal_operator(beta_tree_true, strength=0.1)
-print(
-    "Proximal operator:",
-    lasso_prox(beta_tree_true, None, 1.0)
-)
-```
-
 (regularizers-choosing-what-to-regularize)=
 ## Choosing what to regularize
 
@@ -414,6 +400,7 @@ To do so, we define a custom parameter object of type `equinox.Module`, and equi
 
 ```{code-cell} ipython3
 import equinox as eqx
+import jax
 from jax import Array
 
 class LinRegParams(eqx.Module):
@@ -426,7 +413,7 @@ class LinRegParams(eqx.Module):
         return [lambda p: p.coef]
 
 # least-squares loss compatible with PyTree coef
-def loss_eqx_params(params):
+def loss_eqx_params(params, X, y):
     coef = jnp.concatenate(jax.tree.leaves(params.coef))
     return jnp.mean((y - X @ coef - params.intercept) ** 2)
 ```
@@ -469,10 +456,10 @@ The `penalized_loss` method adds the ridge contribution of the coefficients only
 ```{code-cell} ipython3
 penalized = ridge.penalized_loss(loss_eqx_params, eqx_params, strength=0.1)
 
-print("penalized loss:        ", penalized(eqx_params))
+print("penalized loss:        ", penalized(eqx_params, X, y))
 print(
     "adding ridge manually: ",
-    loss_eqx_params(eqx_params) + 0.5 * 0.1 * jnp.sum(eqx_params.coef**2),
+    loss_eqx_params(eqx_params, X, y) + 0.5 * 0.1 * jnp.sum(eqx_params.coef**2),
 )
 ```
 
@@ -489,7 +476,7 @@ print(f"shrunk coef:   {shrunk.coef} - shrunk intercept:   {shrunk.intercept}")
 
 Nothing stops us from being even more specific: we can split the coefficients into two groups and change the selector function to penalize one group only, leaving the other unregularized.
 
-Let's reuse `beta_tree_true`, the dictionary of arrays with keys `"f1"` and `"f2"`.
+We store the coefficients in a dictionary of arrays with keys `"f1"` and `"f2"`.
 
 ```{code-cell} ipython3
 class GroupedLinRegParams(eqx.Module):
@@ -501,6 +488,7 @@ class GroupedLinRegParams(eqx.Module):
     def regularizable_subtrees():
         return [lambda p: p.coef["f1"]]
 
+beta_tree_true = {"f1": beta_true[:3], "f2": beta_true[3:]}
 eqx_params = GroupedLinRegParams(coef=beta_tree_true, intercept=jnp.array(1.0))
 ```
 
@@ -518,10 +506,10 @@ The same is true for the penalized loss.
 ```{code-cell} ipython3
 penalized = ridge.penalized_loss(loss_eqx_params, eqx_params, strength=0.1)
 
-print("penalized loss:        ", penalized(eqx_params))
+print("penalized loss:        ", penalized(eqx_params, X, y))
 print(
     "adding ridge manually: ",
-    loss_eqx_params(eqx_params) + 0.5 * 0.1 * jnp.sum(eqx_params.coef["f1"] ** 2),
+    loss_eqx_params(eqx_params, X, y) + 0.5 * 0.1 * jnp.sum(eqx_params.coef["f1"] ** 2),
 )
 ```
 
@@ -569,7 +557,7 @@ The strength can be an array with one entry per coefficient, or a pytree matchin
 
 ```{code-cell} ipython3
 print(ridge.penalty_fn(params, strength=jnp.array([0.1, 0.1, 1.0, 1.0, 0.0]))(params))
-print(ridge.penalty_fn(beta_tree, strength={"f1": 0.1, "f2": 1.0})(beta_tree_true))
+print(ridge.penalty_fn(beta_tree_true, strength={"f1": 0.1, "f2": 1.0})(beta_tree_true))
 ```
 
 #### Elastic Net: matching the parameters, twice
@@ -587,7 +575,7 @@ print(
 # one strength and one ratio per leaf of the parameter tree
 print(
     elastic_net.penalty_fn(
-        beta_tree, strength=({"f1": 0.1, "f2": 1.0}, {"f1": 0.5, "f2": 1.0})
+        beta_tree_true, strength=({"f1": 0.1, "f2": 1.0}, {"f1": 0.5, "f2": 1.0})
     )(beta_tree_true)
 )
 ```
@@ -615,47 +603,7 @@ print("shrunk parameters:  ", group_prox(params, None, 1.0))
 
 The first row of the mask holds the coefficients `0` and `3`, and those keep three quarters of their value. The second row holds `1`, `2` and `4`, and those are the zeros. The two groups are shrunk by different amounts, which is the point of a strength per group.
 
-The groups do not have to follow the structure of the parameters: the mask is a pytree matching them, with a leaf of shape `(n_groups, *leaf.shape)`, and one group may collect coefficients from several leaves. That is why the strength is one flat array rather than a structure matching the parameters.
-
-(regularizers-model-attributes)=
-## Regularizers as model attributes
-
-A model takes its regularizer by name, together with the strength.
-
-```{code-cell} ipython3
-model = nmo.glm.GLM(regularizer="Ridge", regularizer_strength=0.1)
-
-model.regularizer
-```
-
-The string is used to instantiate the class, so the attribute is the object itself, and every method above is reachable from the model.
-
-```{code-cell} ipython3
-model.regularizer.penalty_fn(params, model.regularizer_strength)(params)
-```
-
-Pass an instance when the class takes an argument, which here is the `GroupLasso` mask.
-
-```{code-cell} ipython3
-model = nmo.glm.GLM(
-    regularizer=nmo.regularizer.GroupLasso(mask=mask),
-    regularizer_strength=0.1,
-)
-
-model.regularizer
-```
-
-`fit` then minimizes the penalized loss built from the model's negative log-likelihood.
-
-```{code-cell} ipython3
-X_counts, y_counts = nmo.datasets.tuned_poisson(n_samples=500)
-
-model = nmo.glm.GLM(regularizer="Lasso", regularizer_strength=0.05).fit(
-    X_counts, y_counts
-)
-
-model.coef_
-```
+A group may collect coefficients from several leaves of the mask, so the strength is one flat array rather than a structure matching the parameters.
 
 ## Examples
 

@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: []
   observation_model: [Poisson]
+  regularizer: []
   signal: [spike counts]
   topic: [model comparison]
   data: simulated

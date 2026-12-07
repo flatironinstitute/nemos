@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: [GLM]
   observation_model: [Gamma, Gaussian]
+  regularizer: [Ridge]
   signal: [calcium imaging]
   topic: [receptive fields, model comparison]
   data: recorded

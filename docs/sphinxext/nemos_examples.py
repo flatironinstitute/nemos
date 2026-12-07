@@ -19,7 +19,7 @@ from docutils import nodes
 from sphinx.util.docutils import SphinxDirective, SphinxRole
 from sphinx.util.nodes import split_explicit_title
 
-FIELDS = ("model", "observation_model", "signal", "topic", "data")
+FIELDS = ("model", "observation_model", "regularizer", "signal", "topic", "data")
 
 
 def write_examples_index(app, exception):
