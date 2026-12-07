@@ -529,7 +529,7 @@ from nemos.solvers import list_available_solvers
 sorted(f"{spec.algo_name}[{spec.backend}]" for spec in list_available_solvers())
 ```
 
-[Solvers](../../solvers.md) describes which solver accepts which regularizer, which solver to use, and how to register your own solver.
+Each regularizer accepts only some solvers, listed by its [`allowed_solvers`](regularizers-attributes) attribute.
 
 (glm-parameter-specification)=
 ## Parameter specification
