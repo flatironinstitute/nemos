@@ -267,7 +267,82 @@ All {class}`~nemos.observation_models.Observations` instance methods accept the 
 
 The variance of the Negative Binomial is $\mu + \text{dispersion} \cdot \mu^2$: a larger `dispersion` means counts more overdispersed relative to a Poisson of the same mean, and a `dispersion` approaching zero recovers the Poisson.
 
-The following examples use a small Gamma dataset and the mean predicted by a GLM fit to it.
+Each tab fits a GLM to a small dataset of one family and computes the log-likelihood with the inputs that family takes. The other methods take the same inputs.
+
+::::{tab-set}
+
+:::{tab-item} Poisson
+
+```ipython
+X, y = nmo.datasets.tuned_poisson(n_samples=500)
+glm = nmo.glm.GLM(observation_model="Poisson").fit(X, y)
+
+obs = nmo.observation_models.PoissonObservations()
+obs.log_likelihood(y, glm.predict(X))
+```
+:::
+
+:::{tab-item} Negative Binomial
+
+```ipython
+X, y = nmo.datasets.tuned_negative_binomial(n_samples=500)
+glm = nmo.glm.GLM(observation_model="NegativeBinomial").fit(X, y)
+
+obs = nmo.observation_models.NegativeBinomialObservations()
+obs.log_likelihood(y, glm.predict(X), dispersion=glm.dispersion_)
+```
+:::
+
+:::{tab-item} Gamma
+
+```ipython
+X, y = nmo.datasets.tuned_gamma(n_samples=500)
+glm = nmo.glm.GLM(observation_model="Gamma").fit(X, y)
+
+obs = nmo.observation_models.GammaObservations()
+obs.log_likelihood(y, glm.predict(X), scale=glm.scale_)
+```
+:::
+
+:::{tab-item} Gaussian
+
+```ipython
+X, y = nmo.datasets.tuned_gaussian(n_samples=500)
+glm = nmo.glm.GLM(observation_model="Gaussian").fit(X, y)
+
+obs = nmo.observation_models.GaussianObservations()
+obs.log_likelihood(y, glm.predict(X), scale=glm.scale_)
+```
+:::
+
+:::{tab-item} Bernoulli
+
+```ipython
+X, y = nmo.datasets.tuned_bernoulli(n_samples=500)
+glm = nmo.glm.GLM(observation_model="Bernoulli").fit(X, y)
+
+obs = nmo.observation_models.BernoulliObservations()
+obs.log_likelihood(y, glm.predict(X))
+```
+:::
+
+:::{tab-item} Categorical
+
+```ipython
+import jax
+
+X, y = nmo.datasets.tuned_categorical(n_samples=500, n_classes=3)
+glm = nmo.glm.ClassifierGLM(classes=3).fit(X, y)
+
+# one-hot observations, log-probabilities as the rate
+obs = nmo.observation_models.CategoricalObservations()
+obs.log_likelihood(jax.nn.one_hot(y.astype(int), 3), glm.predict_proba(X))
+```
+:::
+
+::::
+
+The following examples use the Gamma dataset and the mean predicted by a GLM fit to it.
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)

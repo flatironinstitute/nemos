@@ -50,12 +50,12 @@ print("null log-likelihood:", ll_null)
 
 ## Multiple neurons
 
-When working with multiple neurons, we can give each neuron its own mean, by constructing a matrix that has a different value in each column. To do so, take the mean along the sample axis and broadcast it back to the shape of `y_pop`.
+When working with multiple neurons, we can give each neuron its own mean, by constructing a matrix that has a different value in each column. To do so, take the mean of each column and repeat it at every sample, so that `null_rate_pop` has the shape of `y_pop`.
 
 ```{code-cell} ipython3
 _, y_pop = nmo.datasets.tuned_poisson(n_neurons=3, n_samples=500)
 
-null_rate_pop = jnp.broadcast_to(y_pop.mean(axis=0), y_pop.shape)
+null_rate_pop = y_pop.mean(axis=0, keepdims=True).repeat(y_pop.shape[0], axis=0)
 
 print("null log-likelihood:", obs.log_likelihood(y_pop, null_rate_pop))
 ```
