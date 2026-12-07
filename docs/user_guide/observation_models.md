@@ -334,9 +334,10 @@ import jax
 X, y = nmo.datasets.tuned_categorical(n_samples=500, n_classes=3)
 glm = nmo.glm.ClassifierGLM(classes=3).fit(X, y)
 
-# one-hot observations, log-probabilities as the rate
 obs = nmo.observation_models.CategoricalObservations()
-obs.log_likelihood(jax.nn.one_hot(y.astype(int), 3), glm.predict_proba(X))
+# one-hot observations, log-probabilities as the rate
+y_one_hot = jax.nn.one_hot(y.astype(int), 3)
+obs.log_likelihood(y_one_hot, glm.predict_proba(X))
 ```
 :::
 
