@@ -63,12 +63,14 @@ The rest of this page is organized as follows:
 
 | Observation model | Data modeled |
 | --- | --- |
-| {class}`~nemos.observation_models.PoissonObservations` | spike counts |
-| {class}`~nemos.observation_models.NegativeBinomialObservations` | [overdispersed](https://en.wikipedia.org/wiki/Overdispersion) counts |
-| {class}`~nemos.observation_models.GammaObservations` | positive continuous, e.g. calcium traces |
-| {class}`~nemos.observation_models.GaussianObservations` | unbounded continuous, e.g. LFP |
-| {class}`~nemos.observation_models.BernoulliObservations` | binary events, e.g. binary choices |
-| {class}`~nemos.observation_models.CategoricalObservations` | one of $K$ labels, e.g. a choice among $K$ options |
+| {class}`~nemos.observation_models.PoissonObservations` | {nemos-examples}`spike counts <observation_model=Poisson>` |
+| {class}`~nemos.observation_models.NegativeBinomialObservations` | {nemos-examples}`overdispersed counts <observation_model=NegativeBinomial>`[^overdispersion] |
+| {class}`~nemos.observation_models.GammaObservations` | {nemos-examples}`positive continuous, e.g. calcium traces <observation_model=Gamma>` |
+| {class}`~nemos.observation_models.GaussianObservations` | {nemos-examples}`unbounded continuous, e.g. LFP <observation_model=Gaussian>` |
+| {class}`~nemos.observation_models.BernoulliObservations` | {nemos-examples}`binary events, e.g. binary choices <observation_model=Bernoulli>` |
+| {class}`~nemos.observation_models.CategoricalObservations` | {nemos-examples}`one of several labels, e.g. a choice among several options <observation_model=Categorical>` |
+
+[^overdispersion]: Counts whose variance exceeds their mean, while the Poisson variance equals the mean. See [overdispersion](https://en.wikipedia.org/wiki/Overdispersion).
 
 (obs-usage)=
 ## Usage

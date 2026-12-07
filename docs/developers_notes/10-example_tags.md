@@ -38,3 +38,9 @@ The extension `sphinxext/nemos_examples.py` reads the tags back:
 :model: GLM, PopulationGLM
 ```
 ````
+
+- The `nemos-examples` role renders the same link inline, for places a directive cannot go, such as a table cell. Fields are `field=values` pairs separated by `;`. The link text goes before the fields, which are then enclosed in `<>`; without it, the text is "examples":
+
+```md
+{nemos-examples}`spike counts <observation_model=Poisson>`
+```
