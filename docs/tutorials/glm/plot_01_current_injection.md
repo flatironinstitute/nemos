@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: [GLM]
   observation_model: [Poisson]
+  regularizer: []
   signal: [spike counts]
   topic: [receptive fields, feature design, model comparison]
   data: recorded
