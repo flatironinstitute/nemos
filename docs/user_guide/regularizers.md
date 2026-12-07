@@ -197,6 +197,7 @@ The objective is the loss itself.
 
 ::::
 
+(regularizers-smooth-non-smooth)=
 ### Smooth and non-smooth penalties
 
 The Ridge penalty is differentiable everywhere, so the penalized objective can be minimized by any gradient-based solver.
@@ -207,7 +208,13 @@ $$
 \operatorname{prox}_{s P}(x) = \underset{u}{\operatorname{argmin}} \; \frac{1}{2} \lVert u - x \rVert_2^2 + s \, P(u),
 $$
 
-with $s$ the step size. Solvers like proximal gradient and proximal Newton iterate these two steps, with clever choices of step size, to converge to the optimal solution.
+with $s$ the step size. Together, the two steps form one [proximal gradient](https://en.wikipedia.org/wiki/Proximal_gradient_method) step,
+
+$$
+\beta_{k+1} = \operatorname{prox}_{s P}\left(\beta_k - s \nabla f(\beta_k)\right).
+$$
+
+Solvers like proximal gradient and proximal Newton iterate steps of this kind, with clever choices of step size, to converge to the optimal solution.
 
 For this reason a `Regularizer` implements two methods: one that penalizes a loss, used in smooth optimization, and one that returns the proximal operator of the penalty, used in non-smooth optimization.
 
@@ -353,13 +360,13 @@ print("loss:      ", loss(beta_true, X, y))
 print("objective: ", objective(beta_true, X, y))
 
 # keyword arguments are passed to the loss as well
-weights = jnp.linspace(0.5, 1.5, n_samples)
+weights = jnp.linspace(1.5, 5, n_samples)
 print("weighted:  ", objective(beta_true, X, y, weights=weights))
 ```
 
 ### Proximal operator
 
-[`get_proximal_operator`](nemos.regularizer.Regularizer.get_proximal_operator) returns the proximal operator of the penalty, at the strength given. It is called as `prox(params, hyperparams, scaling)`: `scaling` multiplies the strength, and is the step size in a proximal gradient step; `hyperparams` is ignored and exists to match the signature proximal solvers expect. It returns parameters with the same structure as `params`.
+[`get_proximal_operator`](nemos.regularizer.Regularizer.get_proximal_operator) returns the proximal operator of the penalty, at the strength given. It is called as `prox(params, hyperparams, scaling)`: `scaling` multiplies the strength, and is the step size $s$ in a [proximal gradient step](regularizers-smooth-non-smooth); `hyperparams` is ignored and exists to match the signature proximal solvers expect. It returns parameters with the same structure as `params`.
 
 ```{code-cell} ipython3
 prox = lasso.get_proximal_operator(beta, strength=0.1)
