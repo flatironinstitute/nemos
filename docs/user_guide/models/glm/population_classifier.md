@@ -278,7 +278,7 @@ print(
 )
 ```
 
-[Solvers](../../solvers.md) describes which solver accepts which regularizer, which solver to use, and how to register your own solver.
+Each regularizer accepts only some solvers, listed by its [`allowed_solvers`](regularizers-attributes) attribute.
 
 ## Parameter specification
 
