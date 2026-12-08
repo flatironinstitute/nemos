@@ -74,6 +74,20 @@ def plot_fourier_basis():
     plot_basis(nmo.basis.FourierEval)
 
 
+def plot_fourier_gp_basis():
+    # GP samples: features times i.i.d. N(0, 1) coefficients
+    bas = nmo.basis.FourierGP(lengthscale=0.15, bounds=(0, 1), eps=1e-4)
+    x = np.linspace(0, 1, 300)
+    coef = np.random.default_rng(123).normal(size=(bas.n_basis_funcs, 4))
+    plot_basis_from_values(x, bas.compute_features(x) @ coef)
+
+
+def plot_category_basis():
+    x = np.linspace(0, 3, 300, endpoint=False)
+    labels = np.floor(x).astype(int)
+    plot_basis_from_values(x, nmo.basis.Category(3).compute_features(labels))
+
+
 def plot_nd_basis_thumbnail():
     a_basis = nmo.basis.MSplineEval(n_basis_funcs=15, order=3)
     b_basis = nmo.basis.RaisedCosineLogEval(n_basis_funcs=14)

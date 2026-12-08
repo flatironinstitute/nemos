@@ -1,4 +1,4 @@
-# Basis Function
+# Basis Functions
 
 (table_basis)=
 ```{eval-rst}
@@ -57,12 +57,20 @@
        :class:`~nemos.basis.RaisedCosineLogConv`
      - 🔵 Conv
 
-   * - **Fourier Basis** :raw-html:`<sup><a id="fnref-basis-1" href="#fn-basis-1" role="doc-noteref">1</a></sup>`
+   * - **Fourier Basis** :raw-html:`<sup>*</sup>`
      - .. plot:: scripts/basis_figs.py plot_fourier_basis
           :show-source-link: False
           :height: 80px
      -
      - :class:`~nemos.basis.FourierEval`
+     - 🟢 Eval
+
+   * - **Fourier GP** :raw-html:`<sup>*</sup>`
+     - .. plot:: scripts/basis_figs.py plot_fourier_gp_basis
+          :show-source-link: False
+          :height: 80px
+     - :doc:`GP regression <../efgp>`
+     - :class:`~nemos.basis.FourierGP`
      - 🟢 Eval
 
    * - **Orthogonalized Exponential Decays**
@@ -73,7 +81,7 @@
      - :class:`~nemos.basis.OrthExponentialEval`  :raw-html:`<br />`
        :class:`~nemos.basis.OrthExponentialConv`
      - 🟢 Eval
-   * - **Identity Function**
+   * - **Identity Function** :raw-html:`<sup>*</sup>`
      - .. plot:: scripts/basis_figs.py plot_identity_basis
           :show-source-link: False
           :height: 80px
@@ -81,7 +89,15 @@
      - :class:`~nemos.basis.IdentityEval`  :raw-html:`<br />`
      - 🟢 Eval
 
-   * - **History Effects**
+   * - **Category** :raw-html:`<sup>*</sup>`
+     - .. plot:: scripts/basis_figs.py plot_category_basis
+          :show-source-link: False
+          :height: 80px
+     - :ref:`Categorical predictors <categorical_design_matrices>`
+     - :class:`~nemos.basis.Category`
+     - 🟢 Eval
+
+   * - **History Effects** :raw-html:`<sup>*</sup>`
      - .. plot:: scripts/basis_figs.py plot_history_basis
           :show-source-link: False
           :height: 80px
@@ -89,30 +105,24 @@
      - :class:`~nemos.basis.HistoryConv`  :raw-html:`<br />`
      - 🔵 Conv
 
-   * - **Zero Basis** :raw-html:`<br />` *Model Selection*
+   * - **Zero Basis** :raw-html:`<sup>*</sup>` :raw-html:`<br />` *Model Selection*
      - .. image:: ../../assets/Empty_set.svg
           :height: 80px
      - :ref:`Model selection <variable_selection>`
      - :class:`~nemos.basis.Zero`  :raw-html:`<br />`
      - 🟢 Eval
 
-
-.. raw:: html
-
-   <div class="footnote-list brackets">
-     <aside class="footnote brackets" id="fn-basis-1" role="doc-footnote">
-       <p>
-         <span class="label">[1]</span>
-         The Fourier basis follows a slightly different API compared to all other bases.
-         See <a class="reference internal" href="fourier.html">documentation page</a>.
-         <a href="#fnref-basis-1" class="footnote-backref" role="doc-backlink">↩</a>
-       </p>
-     </aside>
-   </div>
+   * - **Custom Basis** :raw-html:`<sup>*</sup>`
+     -
+     - :doc:`Custom basis <../../how_to_guide/define_a_custom_basis>`
+     - :class:`~nemos.basis.CustomBasis`
+     -
 
 ```
 
-## Overview
+\* These bases have their own API. See [Fourier](fourier-basis-doc), [Fourier GP](../efgp.md), [Identity](nemos.basis.IdentityEval), [Category](categorical_design_matrices), [History](nemos.basis.HistoryConv), [Zero](nemos.basis.Zero), [Custom](../../how_to_guide/define_a_custom_basis.md).
+
+## What a Basis Is
 
 A basis function is a collection of simple building blocks—functions that, when combined (weighted and summed together), can represent more complex, non-linear relationships. Think of them as tools for constructing predictors in GLMs, helping to model:
 
@@ -132,7 +142,7 @@ Here, $\approx$ means "approximately equal".
 Instead of tackling the hard problem of learning an unknown function $f(x)$ directly, we reduce it to the simpler task of learning the weights $\{\alpha_i\}$. This preserves convexity, resulting in a much simpler optimization problem.
 
 
-## Basis in NeMoS
+## Eval and Conv Bases
 
 NeMoS provides a variety of basis functions (see the [table](table_basis) above). For each basis type, there are two dedicated classes of objects, corresponding to the two uses described above:
 
