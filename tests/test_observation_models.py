@@ -169,39 +169,36 @@ def test_glm_setter_observation_model(obs_model_string, glm_class, expectation):
     model = glm_class(observation_model=obs)
     with expectation:
         model.observation_model = obs_model_string
-    if (
-        obs_model_string == "Gamma"
-        or obs_model_string == "nemos.observation_models.GammaObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.GammaObservations
-        )
-    elif (
-        obs_model_string == "Poisson"
-        or obs_model_string == "nemos.observation_models.PoissonObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.PoissonObservations
-        )
-    elif (
-        obs_model_string == "Bernoulli"
-        or obs_model_string == "nemos.observation_models.BernoulliObservations"
-    ):
-        assert isinstance(
-            model.observation_model, nmo.observation_models.BernoulliObservations
-        )
-    elif obs_model_string == "NegativeBinomial":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.NegativeBinomialObservations
-        )
-    elif obs_model_string == "Gaussian":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.GaussianObservations
-        )
-    elif obs_model_string == "Categorical":
-        assert isinstance(
-            model.observation_model, nmo.observation_models.CategoricalObservations
-        )
+        if (
+            obs_model_string == "Gamma"
+            or obs_model_string == "nemos.observation_models.GammaObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.GammaObservations
+            )
+        elif (
+            obs_model_string == "Poisson"
+            or obs_model_string == "nemos.observation_models.PoissonObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.PoissonObservations
+            )
+        elif (
+            obs_model_string == "Bernoulli"
+            or obs_model_string == "nemos.observation_models.BernoulliObservations"
+        ):
+            assert isinstance(
+                model.observation_model, nmo.observation_models.BernoulliObservations
+            )
+        elif obs_model_string == "NegativeBinomial":
+            assert isinstance(
+                model.observation_model,
+                nmo.observation_models.NegativeBinomialObservations,
+            )
+        elif obs_model_string == "Gaussian":
+            assert isinstance(
+                model.observation_model, nmo.observation_models.GaussianObservations
+            )
 
 
 @pytest.mark.parametrize(
@@ -336,12 +333,12 @@ class TestPoissonObservations:
         """
         # Initialize model
         _, _, model, _, _ = poissonGLM_model_instantiation
-        model.observation_model.inverse_link_function = lambda x: jnp.power(x, 2)
+        model.inverse_link_function = lambda x: jnp.power(x, 2)
 
         # Validate custom link function
         expected_output = jnp.sqrt(test_value)
         result = initialize_intercept_matching_mean_rate(
-            model.observation_model.inverse_link_function,
+            model.inverse_link_function,
             jnp.zeros((test_value.shape[0], 1)),
             test_value,
         )
@@ -947,6 +944,30 @@ class TestCommonObservationModels:
 
             if not obs.extra_params:
                 assert "_" in inspect.signature(getattr(obs, meth_name)).parameters
+
+    def test_no_init_arg(self, observation_model_rate_and_samples):
+        obs, _, _ = observation_model_rate_and_samples
+        sig = inspect.signature(obs.__init__)
+        assert len(sig.parameters) == 0, "Observation model should have no parameters."
+
+    def test_stateless(self, observation_model_rate_and_samples):
+        obs, _, _ = observation_model_rate_and_samples
+        state = obs.__getstate__()
+        # obs is assumed to be a normal class, or a class with slots (for now just normal classes)
+        msg = (
+            "Observation model should be stateless. "
+            "If a state is now required for whatever reason, "
+            "change how the ``observation_model`` setter of any model "
+            "checks the observation model identity. "
+            "An option may be implementing a proper __eq__."
+        )
+        if isinstance(state, dict):
+            # regular class
+            assert state == {}, msg
+        elif isinstance(state, tuple):
+            assert all(s == {} or s is None for s in state), msg
+        else:
+            raise TypeError("The observation model must be a class.")
 
     def test_extra_params_usage(
         self, methods_with_extras, observation_model_rate_and_samples
