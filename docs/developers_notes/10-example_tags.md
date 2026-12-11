@@ -18,7 +18,7 @@ nemos_tags:
 | `model` | `GLM`, `PopulationGLM`, `GLMHMM`, `ClassifierGLM`                                              |
 | `observation_model` | `Poisson`, `Gamma`, `Gaussian`, `Bernoulli`, `NegativeBinomial`, `Categorical`                 |
 | `signal` | `spike counts`, `calcium imaging`, `lfp`, `behavior choices`, `behavior tracking`, `continuous` |
-| `topic` | `feature design`, `variable selection`, `cross-validation`, `regularization`, `stochastic fit`, `scalability`, `functional connectivity`, `simulation`, `custom components`, `receptive fields`, `latent states` |
+| `topic` | `feature design`, `variable selection`, `cross-validation`, `regularization`, `stochastic fit`, `scalability`, `functional connectivity`, `simulation`, `custom components`, `receptive fields`, `latent states`, `initialization`, `model comparison` |
 | `data` | `recorded`, `simulated`                                                                        |
 | `description` | free text, one sentence                                                                        |
 
@@ -38,3 +38,9 @@ The extension `sphinxext/nemos_examples.py` reads the tags back:
 :model: GLM, PopulationGLM
 ```
 ````
+
+- The `nemos-examples` role renders the same link inline, for places a directive cannot go, such as a table cell. Fields are `field=values` pairs separated by `;`. The link text goes before the fields, which are then enclosed in `<>`; without it, the text is "examples":
+
+```md
+{nemos-examples}`spike counts <observation_model=Poisson>`
+```
