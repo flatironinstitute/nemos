@@ -1,11 +1,8 @@
 """Draw the observation-model diagram for the user guide.
 
-Run
-
-    python docs/scripts/observation_model_scheme.py
-
-after editing anything here, and commit the SVG. The colours are the landing page
-palette. The docs build derives the dark variant with ``make_dark_svgs.py``.
+The docs build runs ``main`` on every build, so the SVG is not checked in. The
+colours are the landing page palette. The docs build derives the dark variant
+with ``make_dark_svgs.py``.
 """
 
 import math
@@ -231,4 +228,9 @@ def build(c):
     return "\n".join(s)
 
 
-(ASSETS / "observation_model_scheme.svg").write_text(build(COLOURS))
+def main():
+    (ASSETS / "observation_model_scheme.svg").write_text(build(COLOURS))
+
+
+if __name__ == "__main__":
+    main()
