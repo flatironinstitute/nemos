@@ -61,14 +61,91 @@ The rest of this page is organized as follows:
 
 ## Supported Distributions
 
-| Observation model | Data modeled |
-| --- | --- |
-| {class}`~nemos.observation_models.PoissonObservations` | {nemos-examples}`spike counts <observation_model=Poisson>` |
-| {class}`~nemos.observation_models.NegativeBinomialObservations` | {nemos-examples}`overdispersed counts <observation_model=NegativeBinomial>`[^overdispersion] |
-| {class}`~nemos.observation_models.GammaObservations` | {nemos-examples}`positive continuous, e.g. calcium traces <observation_model=Gamma>` |
-| {class}`~nemos.observation_models.GaussianObservations` | {nemos-examples}`unbounded continuous, e.g. LFP <observation_model=Gaussian>` |
-| {class}`~nemos.observation_models.BernoulliObservations` | {nemos-examples}`binary events, e.g. binary choices <observation_model=Bernoulli>` |
-| {class}`~nemos.observation_models.CategoricalObservations` | {nemos-examples}`one of several labels, e.g. a choice among several options <observation_model=Categorical>` |
+````{list-table}
+:header-rows: 1
+
+* - Observation model
+  - Distribution
+  - Data modeled
+* - {class}`~nemos.observation_models.PoissonObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_poisson_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_poisson_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`spike counts <observation_model=Poisson>`
+* - {class}`~nemos.observation_models.NegativeBinomialObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_neg_binomial_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_neg_binomial_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`overdispersed counts <observation_model=NegativeBinomial>`[^overdispersion]
+* - {class}`~nemos.observation_models.GammaObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_gamma_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_gamma_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`positive continuous, e.g. calcium traces <observation_model=Gamma>`
+* - {class}`~nemos.observation_models.GaussianObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_gaussian_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_gaussian_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`unbounded continuous, e.g. LFP <observation_model=Gaussian>`
+* - {class}`~nemos.observation_models.BernoulliObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_bernoulli_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_bernoulli_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`binary events, e.g. binary choices <observation_model=Bernoulli>`
+* - {class}`~nemos.observation_models.CategoricalObservations`
+  - ```{eval-rst}
+    .. plot:: scripts/catalogue_figs.py plot_categorical_thumbnail
+       :show-source-link: False
+       :height: 80px
+       :class: only-light
+
+    .. plot:: scripts/catalogue_figs.py plot_categorical_thumbnail_dark
+       :show-source-link: False
+       :height: 80px
+       :class: only-dark
+    ```
+  - {nemos-examples}`one of several labels, e.g. a choice among several options <observation_model=Categorical>`
+````
 
 [^overdispersion]: Counts whose variance exceeds their mean, while the Poisson variance equals the mean. See [overdispersion](https://en.wikipedia.org/wiki/Overdispersion).
 
@@ -136,6 +213,8 @@ solution.value
 
 (obs-background)=
 ## Background
+
+A model predicts one value for each sample, the mean $\mu$. The observation $y$ varies around $\mu$ from sample to sample. The observation model is the probability distribution of $y$ given $\mu$, $p(y \mid \mu)$, also called the noise distribution of the observations: for example Poisson for counts, Gaussian for unbounded continuous signals. Fitting a model maximizes the log-likelihood $\log p(y \mid \mu)$ of the observations. For more on this framework, see the Wikipedia page on [generalized linear models](https://en.wikipedia.org/wiki/Generalized_linear_model), or Dobson and Barnett[$^{[1]}$](#obs-ref-1) for a textbook introduction.
 
 This section explains how NeMoS parametrizes each distribution. It is relevant for users who plan to use `Observations` objects in their own code.
 
@@ -580,3 +659,7 @@ You can also pass an instance. For the built-in observation models, the name and
 model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
 model.observation_model
 ```
+
+## References
+(obs-ref-1)=
+[1] Dobson, A. J., & Barnett, A. G. (2018). *An introduction to generalized linear models* (4th ed.). CRC Press. [https://doi.org/10.1201/9781315182780](https://doi.org/10.1201/9781315182780)
