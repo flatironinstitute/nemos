@@ -424,7 +424,7 @@ obs.log_likelihood(y_one_hot, glm.predict_proba(X))
 
 ::::
 
-The following examples use the Gamma dataset and the mean predicted by a GLM fit to it.
+The following examples use the Gamma dataset and the mean predicted by a GLM fit to it. The other `Observations` objects have the same methods with the same signature, except for [the additional parameter](obs-class-attributes).
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)
@@ -462,7 +462,21 @@ per_sample = gamma.log_likelihood(
 per_sample.shape
 ```
 
-The {meth}`~nemos.observation_models.Observations.likelihood` method returns the exponential of the same quantity, and accepts the same arguments.
+The {meth}`~nemos.observation_models.Observations.likelihood` method returns the exponential of the same quantity, and accepts the same arguments. For the likelihood of each sample,
+
+```{code-cell} ipython3
+per_sample_lik = gamma.likelihood(
+    y, predicted_rate, scale=0.8, aggregate_sample_scores=lambda x: x
+)
+```
+
+:::{admonition} When you may need the likelihood
+:class: note
+
+Some algorithms work with probabilities instead of log-probabilities, for example the E-step of a hidden Markov model, which weights each state by the likelihood of the observations under that state. These algorithms take the full likelihood as input.[^num-stability]
+:::
+
+[^num-stability]: A product of likelihoods over many samples underflows, so these algorithms need special care to stay numerically stable. Bishop[$^{[2]}$](#obs-ref-2) (Section 13.2.4) rescales the forward variables $\alpha$ of the recursion at every step, which keeps them of order one, and carries the normalizers separately.
 
 :::{admonition} Objective function
 :class: note
@@ -518,16 +532,33 @@ $$
 D(y, \hat{\mu}) = 2 \left[ \log p(y \mid y) - \log p(y \mid \hat{\mu}) \right].
 $$
 
-It is zero for a perfect fit and grows as the fit worsens. For the Gaussian, it is the sum of squared residuals divided by the scale. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample, which shows the samples the model fits worst.
+It is zero for a perfect fit and grows as the fit worsens. For the Gaussian, it is the sum of squared residuals divided by the scale. {meth}`~nemos.observation_models.Observations.deviance` returns one value per sample, which shows the samples the model fits worst. To score a model, for example to compare fits across neurons or datasets, prefer the [pseudo-$R^2$](pseudo-r2), which is normalized by a null model.
 
-The first term of $D$, $\log p(y \mid y)$, is the log-likelihood of a model that predicts every observation exactly. It depends only on the data and the family. For two models of the same family, fit to the same data with the same scale, this term cancels when the two deviances are subtracted, and the difference is twice the difference of their log-likelihoods. **For two different families, the first term differs, so their deviances cannot be compared.**
+By taking the difference between the deviances of two models with the same observation model, we can get a measure of how much better one model is than the other:
 
 ```{code-cell} ipython3
 deviance = gamma.deviance(y, predicted_rate, scale=0.8)
-
 print(deviance.shape)
-print(deviance.sum())  # total residual deviance
+
+# a model that uses only the first 4 columns of X
+glm_subset = nmo.glm.GLM(observation_model="Gamma").fit(X[:, :4], y)
+deviance_subset = gamma.deviance(y, glm_subset.predict(X[:, :4]), scale=0.8)
+
+# positive: the model with all the columns fits better
+deviance_subset.sum() - deviance.sum()
 ```
+
+However, the two observation models must belong to the same family: the first term of $D$, $\log p(y \mid y)$, is the log-likelihood of a model that predicts every observation exactly. It depends only on the data and the family. For two models of the same family, fit to the same data with the same scale, this term cancels when the two deviances are subtracted, and the difference is twice the difference of their log-likelihoods. **However, for two different families, the first term differs, so their deviances cannot be compared.**
+
+:::{dropdown} Other uses of the deviance
+:color: info
+:icon: info
+
+The deviance is sometimes used to define optimization objectives. The deviance of each sample is zero for a perfect prediction and grows with the error, like a squared residual, and its expected value is approximately the scale. It can thus replace the squared residual in methods built for the Gaussian case:
+
+- Modeling the dispersion: when the scale varies across samples, the deviance of each sample can be the response of a second GLM, with the scale as its mean, fit jointly with the GLM of the mean (McCullagh and Nelder[$^{[3]}$](#obs-ref-3), Section 10.2).
+- Fitting a generalized additive model, a model that also learns how smooth the predicted mean is: one way of choosing the smoothness minimizes a score built on the deviance (Wood[$^{[4]}$](#obs-ref-4), Section 6.2.5).
+:::
 
 (pseudo-r2)=
 ### Pseudo-$R^2$
@@ -536,9 +567,18 @@ The log-likelihood is unbounded, so its magnitude is not informative on its own;
 
 [^negative-pseudo-r2]: On a test set, the pseudo-$R^2$ can be negative, a sign of overfitting.
 
-The two scores differ in the quantity they contrast: McFadden's uses the log-likelihood, $1 - \text{LL}_\text{model} / \text{LL}_\text{null}$, and Cohen's uses the deviance, $1 - D_\text{model} / D_\text{null}$. For the Gaussian, Cohen's score equals the usual $R^2$.
+The two scores differ in the quantity they contrast: McFadden's uses the log-likelihood, $1 - \text{LL}_\text{model} / \text{LL}_\text{null}$, and Cohen's uses the deviance, $1 - D_\text{model} / D_\text{null}$.
 
-The null model is fit to the same data as the model, so pseudo-$R^2$ can compare fits across datasets.
+:::{admonition} Why can't I use McFadden's score for Gamma or Gaussian observations?
+:class: warning
+
+Do not use McFadden's score for the Gamma and the Gaussian; use Cohen's score instead, for two reasons:
+
+- McFadden's score can turn negative, and then a better model gets a lower score. This happens when the log-likelihood is positive, which is possible for continuous data because a density can exceed 1. Cohen's score does not have this problem: it is a ratio of deviances, and a deviance is never negative, because no mean gives the observations a higher likelihood than the observations themselves, $p(y \mid y)$.
+- Cohen's score does not depend on the scale. For the Gaussian, it equals the usual $R^2$.
+:::
+
+The null model is fit to the same data as the model, so pseudo-$R^2$ can compare fits across datasets. The null model belongs to the same family as the model, so the pseudo-$R^2$ of two observation models are scored against different baselines; to compare observation models on the same data, compare their log-likelihoods, or their [AIC](../how_to_guide/compute_aic.md).
 
 ```{code-cell} ipython3
 X_counts, y_counts = nmo.datasets.tuned_poisson(n_samples=500)
@@ -550,13 +590,6 @@ cohen = poisson.pseudo_r2(y_counts, rate, score_type="pseudo-r2-Cohen")
 
 print(mcfadden, cohen)
 ```
-
-:::{warning}
-Do not use McFadden's score for the Gamma and the Gaussian; use Cohen's score instead, for two reasons:
-
-- McFadden's score can turn negative, and then a better model gets a lower score. This happens when the log-likelihood is positive, which is possible for continuous data because a density can exceed 1.
-- Cohen's score does not depend on the scale.
-:::
 
 (obs-class-attributes)=
 ## Class attributes
@@ -662,3 +695,12 @@ model.observation_model
 ## References
 (obs-ref-1)=
 [1] Dobson, A. J., & Barnett, A. G. (2018). *An introduction to generalized linear models* (4th ed.). CRC Press. [https://doi.org/10.1201/9781315182780](https://doi.org/10.1201/9781315182780)
+
+(obs-ref-2)=
+[2] Bishop, C. M. (2006). *Pattern recognition and machine learning*. Springer.
+
+(obs-ref-3)=
+[3] McCullagh, P., & Nelder, J. A. (1989). *Generalized linear models* (2nd ed.). Chapman and Hall.
+
+(obs-ref-4)=
+[4] Wood, S. N. (2017). *Generalized additive models: An introduction with R* (2nd ed.). Chapman and Hall/CRC.
