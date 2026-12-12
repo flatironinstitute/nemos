@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: [ClassifierGLM]
   observation_model: [Categorical]
+  regularizer: []
   signal: [behavior choices]
   topic: []
   data: simulated

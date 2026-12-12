@@ -7,6 +7,7 @@ The lists of examples the landing page links to are generated from it, so a page
 nemos_tags:
   model: [PopulationGLM]
   observation_model: [Poisson]
+  regularizer: [Ridge]
   signal: [spike counts]
   topic: [stochastic fit, scalability]
   data: simulated
@@ -17,12 +18,13 @@ nemos_tags:
 | --- |------------------------------------------------------------------------------------------------|
 | `model` | `GLM`, `PopulationGLM`, `GLMHMM`, `ClassifierGLM`                                              |
 | `observation_model` | `Poisson`, `Gamma`, `Gaussian`, `Bernoulli`, `NegativeBinomial`, `Categorical`                 |
+| `regularizer` | `Ridge`, `Lasso`, `ElasticNet`, `GroupLasso`                                              |
 | `signal` | `spike counts`, `calcium imaging`, `lfp`, `behavior choices`, `behavior tracking`, `continuous` |
 | `topic` | `feature design`, `variable selection`, `cross-validation`, `regularization`, `stochastic fit`, `scalability`, `functional connectivity`, `simulation`, `custom components`, `receptive fields`, `latent states`, `initialization`, `model comparison` |
 | `data` | `recorded`, `simulated`                                                                        |
 | `description` | free text, one sentence                                                                        |
 
-- A new example **must** carry all six fields, with `model`, `observation_model`, `signal` and `topic` as lists, empty where nothing applies — `convolve_large_arrays.md` fits no model and leaves `model` and `observation_model` empty.
+- A new example **must** carry all seven fields, with `model`, `observation_model`, `regularizer`, `signal` and `topic` as lists, empty where nothing applies — `convolve_large_arrays.md` fits no model and leaves `model`, `observation_model` and `regularizer` empty, and a page that fits only unregularized models leaves `regularizer` empty.
 - `description` **must** be a non-empty string; it is shown next to the example's title in the examples table, so it **should** say what the page fits or builds in one sentence.
 - A new value **should** be added to this note in the same change, so the vocabulary stays discoverable.
 

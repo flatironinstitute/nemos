@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: [PopulationGLM]
   observation_model: [Poisson]
+  regularizer: [Ridge]
   signal: [spike counts]
   topic: [stochastic fit, scalability]
   data: simulated

@@ -12,6 +12,7 @@ kernelspec:
 nemos_tags:
   model: [GLMHMM]
   observation_model: [Bernoulli]
+  regularizer: [Ridge]
   signal: [behavior choices]
   topic: [latent states]
   data: recorded

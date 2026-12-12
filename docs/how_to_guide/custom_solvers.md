@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: [GLM, PopulationGLM]
   observation_model: [Poisson]
+  regularizer: []
   signal: [spike counts]
   topic: [custom components]
   data: simulated

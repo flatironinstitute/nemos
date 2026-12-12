@@ -16,10 +16,16 @@ read the configuration. The display name cannot be handled that way, since
 out leaves a notebook jupytext refuses to read, so this script is what keeps it
 uniform.
 
+Jupyter Lab also writes the name of the kernel that was used into
+``kernelspec.name``. Unlike the other two fields, this one changes execution:
+the docs build runs each notebook with the named kernel, and fails when a local
+kernel, such as a virtual environment's, is not installed. The script restores
+the default ``python3``.
+
 With ``--fix`` the offending lines are rewritten in place. The rewrite is
 deliberately line based rather than a jupytext round trip: a round trip drops
 root level front matter, such as the ``hide:`` key of ``docs/quickstart.md``.
-Everything outside the two lines is left byte for byte as it was.
+Everything outside the three lines is left byte for byte as it was.
 """
 
 import argparse
@@ -34,6 +40,9 @@ DELIMITER = "---"
 # The display name jupyter lab writes for a plain ipykernel, and the one already
 # used by the vast majority of the notebooks.
 CANONICAL_DISPLAY_NAME = "Python 3 (ipykernel)"
+
+# The default ipykernel name, the kernel the docs build has installed.
+CANONICAL_KERNEL_NAME = "python3"
 
 DOCS_ROOT = pathlib.Path(__file__).resolve().parent.parent / "docs"
 
@@ -65,11 +74,14 @@ def problems(path):
     display_name = meta.get("kernelspec", {}).get("display_name")
     if display_name != CANONICAL_DISPLAY_NAME:
         found.append(f"display_name is {display_name!r}")
+    kernel_name = meta.get("kernelspec", {}).get("name")
+    if kernel_name != CANONICAL_KERNEL_NAME:
+        found.append(f"kernel name is {kernel_name!r}")
     return found
 
 
 def rewrite(path):
-    """Drop the ``jupytext_version`` line and restore the canonical display name."""
+    """Drop the ``jupytext_version`` line and restore the canonical display and kernel names."""
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     end = front_matter_end(lines)
     header = []
@@ -80,6 +92,9 @@ def rewrite(path):
         if stripped.startswith("display_name:"):
             indent = line[: len(line) - len(line.lstrip())]
             line = f"{indent}display_name: {CANONICAL_DISPLAY_NAME}\n"
+        if stripped.startswith("name:"):
+            indent = line[: len(line) - len(line.lstrip())]
+            line = f"{indent}name: {CANONICAL_KERNEL_NAME}\n"
         header.append(line)
     if not any(line.strip().startswith("display_name:") for line in header):
         # A notebook saved while `-kernelspec.display_name` was still filtered has no

@@ -20,6 +20,7 @@ EXPECTED_TAGS = {
         "NegativeBinomial",
         "Categorical",
     ],
+    "regularizer": ["Ridge", "Lasso", "ElasticNet", "GroupLasso"],
     "model": ["GLM", "PopulationGLM", "GLMHMM", "ClassifierGLM"],
     "topic": [
         "feature design",
