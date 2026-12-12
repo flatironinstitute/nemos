@@ -32,7 +32,7 @@ For computing $k$, we should include parameters from both the model and the obse
 - A GLM estimates the mean through the coefficients and the intercept.
 - Some observation models have one extra parameter besides the mean: `scale` for the Gamma and the Gaussian, `dispersion` for the Negative Binomial. The Poisson, the Bernoulli and the Categorical have none. When the GLM fits the extra parameter, it counts in $k$: the scale is estimated after the fit from the residuals, the dispersion jointly with the mean.
 
-Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The first way is pedagogical: it shows how the log-likelihood is computed from the observations, the mean (the output of `predict`), and the extra parameters of the observation model.
+Each example below computes the log-likelihood twice, once from the [observation model](../user_guide/observation_models.md) and once from the model. The goal of the first way is pedagogical: it shows how the log-likelihood is computed from the observations, the mean (the output of `predict`), and the extra parameters of the observation model. In practice, you are encouraged to use the model.
 
 ```{code-cell} ipython3
 import jax
@@ -67,7 +67,7 @@ print("AIC:", -2 * ll + 2 * n_params)
 
 ## Gamma GLM
 
-The Gamma estimates its scale from the residuals of the fitted mean, so it is a parameter of its own and $k$ gains one. {meth}`~nemos.observation_models.Observations.estimate_scale` is the call the fit makes internally: it takes the residual degrees of freedom, the number of samples minus the number of mean parameters, and returns the same value as `scale_`.
+The Gamma estimates its scale from the residuals of the fitted mean, so it is a parameter of its own and $k$ increases by one. {meth}`~nemos.observation_models.Observations.estimate_scale` is the call the fit makes internally: it takes the residual degrees of freedom, the number of samples minus the number of mean parameters, and returns the same value as `scale_`.
 
 ```{code-cell} ipython3
 X, y = nmo.datasets.tuned_gamma(n_samples=500)

@@ -475,12 +475,12 @@ A model objective is minimized, so what a model optimizes is the negative log-li
 :::{admonition} Only applies to the Gamma and the Gaussian
 :class: note
 
-The other observation models have no scale.
+The other observation models have no scale and thus this method always returns 1.
 :::
 
 The scale $\phi$ sets the variance left over once the mean is fixed. {meth}`~nemos.observation_models.Observations.estimate_scale` estimates it from the residuals, correcting for the number of parameters in the model.
 
-A GLM calls this method after fitting and stores the result as `scale_`. When the mean comes from your own fit, you need the scale to simulate observations with `sample_generator` and to evaluate the log-likelihood.
+A GLM calls this method after fitting and stores the result as `scale_`. When the mean comes from your own fit, you need the scale to simulate observations with [`sample_generator`](obs-sampling) and to evaluate the log-likelihood.
 
 ```{code-cell} ipython3
 # the parameters free to vary in the model:
@@ -493,12 +493,11 @@ dof_resid = n_samples - n_parameters
 gamma.estimate_scale(y, predicted_rate, dof_resid=dof_resid)
 ```
 
-This method always returns 1 when called by the other classes.
-
 :::{attention}
 `estimate_scale` does not estimate the Negative Binomial `dispersion`, which is not a scale (see [Why the Negative Binomial's dispersion does not equal the scale](nb-dispersion-not-scale)): a GLM fits it jointly with the mean, see [Negative Binomial dispersion](glm-nb-dispersion).
 :::
 
+(obs-sampling)=
 ### Sampling
 
 {meth}`~nemos.observation_models.Observations.sample_generator` draws from the distribution at a given mean. It takes a [JAX random key](https://docs.jax.dev/en/latest/random-numbers.html), so the same key and the same rate always give the same draw.
@@ -566,7 +565,7 @@ Do not use McFadden's score for the Gamma and the Gaussian; use Cohen's score in
 
 ```{code-cell} ipython3
 ---
-tags: [hide-input]
+tags: [remove-input]
 mystnb:
   markdown_format: myst
 ---
@@ -595,7 +594,7 @@ Markdown("\n".join(rows))
 (obs-extra-params)=
 ### `extra_params`
 
-The extra parameters of the family, other than the mean. The attribute maps the name of each extra parameter to its description: the range of valid values, the default, and whether it is separable, that is, whether the mean that maximizes the likelihood is the same for every value of the parameter. The Poisson, the Bernoulli and the Categorical have none.
+The extra parameters of the family, other than the mean. The attribute maps the name of each extra parameter to its description: the range of valid values, the default, and whether it is separable, that is, whether the mean that maximizes the likelihood is the same for every value of the parameter. As the Poisson, the Bernoulli and the Categorical have no extra parameters, this attribute is empty for them.
 
 ```{code-cell} ipython3
 from nemos.observation_models import NegativeBinomialObservations
@@ -653,7 +652,7 @@ and instantiates the object internally.
 type(model.observation_model)
 ```
 
-You can also pass an instance. For the built-in observation models, the name and the instance are equivalent; an instance is the way to use an observation model that you implement yourself.
+You can also pass an instance. For the built-in observation models, the name and the instance are equivalent. If you are using a custom observation model, you must pass it as an instance.
 
 ```{code-cell} ipython3
 model = nmo.glm.GLM(observation_model=nmo.observation_models.NegativeBinomialObservations())
