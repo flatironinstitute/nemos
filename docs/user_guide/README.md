@@ -53,11 +53,8 @@ Constructing the design matrix, and composing several inputs into one.
 :titlesonly:
 :caption: Feature Design
 
-Background <basis/README>
-Pynapple Compatibility <pynapple>
-Basis types: eval vs conv <basis/eval_vs_conv>
-Handling disjoint epochs <basis/disjoint_epochs>
-Multiple predictors: basis addition <basis/addition>
+Basis functions <basis/README>
+Multiple predictors: basis addition & multiplication <basis/addition>
 Multi-dim predictors: basis multiplication <basis/multiplication>
 Advanced <basis/advanced>
 ```
