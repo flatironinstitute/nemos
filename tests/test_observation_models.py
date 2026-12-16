@@ -1,8 +1,10 @@
 import dataclasses
 import inspect
 import math
+import re
 import warnings
 from contextlib import nullcontext as does_not_raise
+from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -1409,3 +1411,16 @@ def test_sample_generator_wrong_shape(return_value, description):
 
     with pytest.raises(ValueError, match="preserve the input array"):
         nmo.observation_models.check_observation_model(model)
+
+
+@pytest.mark.metatest
+def test_supported_distributions_table_lists_every_observation_model():
+    doc = Path(__file__).parents[1] / "docs" / "user_guide" / "observation_models.md"
+    section = doc.read_text().split("## Supported Distributions")[1].split("\n## ")[0]
+    listed = set(re.findall(r"nemos\.observation_models\.(\w+)Observations", section))
+    registered = set(AVAILABLE_OBSERVATION_MODELS)
+
+    assert listed == registered, (
+        f"Missing from the Supported Distributions table: {sorted(registered - listed)}. "
+        f"Listed but not registered: {sorted(listed - registered)}."
+    )

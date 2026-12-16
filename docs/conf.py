@@ -222,6 +222,17 @@ rebuild_figures = os.environ.get("REBUILD_FIGURES", "false").lower() == "true"
 _PLOT_DIRECTIVE = re.compile(r"^\s*\.\.\s+plot::", re.MULTILINE)
 
 
+def generate_diagrams(app):
+    """Draw the diagrams that a script under scripts/ produces.
+
+    Done on every build rather than checked in, so the SVG always matches its
+    script.
+    """
+    import observation_model_scheme
+
+    observation_model_scheme.main()
+
+
 def generate_dark_diagrams(app):
     """Derive the dark variant of each diagram from its light source.
 
@@ -509,6 +520,7 @@ def setup(app):
     app.connect("html-page-context", _widen_landing_page)
     app.connect("html-page-context", _add_benchmark_assets)
     app.connect("html-page-context", _add_examples_assets)
+    app.connect("builder-inited", generate_diagrams)
     app.connect("builder-inited", generate_dark_diagrams)
     app.connect("builder-inited", clear_figure_cache)
     app.connect("env-get-outdated", force_figure_rebuild)

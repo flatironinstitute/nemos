@@ -9,12 +9,13 @@ This keeps the dark one reproducible instead of hand-maintained: run
 after editing any of the light diagrams listed in ``DIAGRAMS``.
 
 Only near-achromatic colours are touched. The ink, the greys and the panel fills
-have their lightness flipped so they read against a dark page, while the orange,
+have their lightness flipped so they stay visible on a dark page, while the orange,
 green and blue of the palette are left exactly as they are.
 
 Labels sitting on a pastel fill are the exception: the fill stays light in the
 dark variant, so flipping their ink would leave white type on pale orange. Those
-keep the colour they had. Masks are a second exception: their greys are alpha,
+keep the colour they had, whether the ink is set on the ``<text>`` or by a
+``.pastel*`` CSS class. Masks are a second exception: their greys are alpha,
 not ink, so flipping them would turn a soft-edged patch inside out.
 """
 
@@ -31,6 +32,7 @@ DIAGRAMS = (
     "glm.svg",
     "population_glm.svg",
     "population_classifier_glm.svg",
+    "observation_model_scheme.svg",
 )
 
 # Largest spread between channels for a colour to count as a grey. The inks here
@@ -43,6 +45,7 @@ URL = re.compile(r"url\(#([^)]+)\)")
 CIRCLE = re.compile(r"<circle\b[^>]*>")
 TEXT = re.compile(r"<text\b[^>]*>")
 ATTR = re.compile(r'(\w[\w-]*)="([^"]*)"')
+PASTEL_RULE = re.compile(r"\.pastel\w*\s*\{[^}]*\}")
 
 
 def _alpha_spans(svg):
@@ -125,12 +128,19 @@ def _restore_labels_on_pastel(light, dark):
     return TEXT.sub(restore, dark)
 
 
+def _restore_pastel_rules(light, dark):
+    """Put back the original ink of the CSS rules for labels on a pastel fill."""
+    rules = iter(PASTEL_RULE.findall(light))
+    return PASTEL_RULE.sub(lambda m: next(rules), dark)
+
+
 def main():
     for name in DIAGRAMS:
         source = ASSETS / name
         light = source.read_text()
         dark = _recolour(light)
         dark = _restore_labels_on_pastel(light, dark)
+        dark = _restore_pastel_rules(light, dark)
         target = source.with_name(f"{source.stem}_dark.svg")
         target.write_text(dark)
         print(f"{source.name} -> {target.name}")
