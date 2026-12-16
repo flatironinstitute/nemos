@@ -42,7 +42,7 @@ Solvers <solvers>
 :::
 
 (user-guide-feature-design)=
-## Feature Design
+## Feature design
 
 Constructing the design matrix, and composing several inputs into one.
 
@@ -51,11 +51,10 @@ Constructing the design matrix, and composing several inputs into one.
 ```{toctree}
 :maxdepth: 2
 :titlesonly:
-:caption: Feature Design
+:caption: Feature design
 
 Basis functions <basis/README>
-Multiple predictors: basis addition & multiplication <basis/addition>
-Multi-dim predictors: basis multiplication <basis/multiplication>
+Composing multiple basis functions <basis/composing>
 Advanced <basis/advanced>
 ```
 

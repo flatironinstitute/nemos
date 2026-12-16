@@ -1,5 +1,4 @@
 ---
-orphan: true
 jupytext:
   text_representation:
     extension: .md
@@ -11,379 +10,494 @@ kernelspec:
   name: python3
 ---
 
-```{code-cell} ipython3
-:tags: [hide-input]
+(composing_basis_function)=
+# Composing multiple basis functions
 
-%matplotlib inline
-import warnings
+In NeMoS, basis objects can be combined to describe dependence on multiple
+inputs, such as position, speed, and head direction.
 
-# Ignore the first specific warning
-warnings.filterwarnings(
-    "ignore",
-    message="plotting functions contained within `_documentation_utils` are intended for nemos's documentation.",
-    category=UserWarning,
-)
+Two operators determine how their features are combined:
 
-# Ignore the second specific warning
-warnings.filterwarnings(
-    "ignore",
-    message="Ignoring cached namespace 'core'",
-    category=UserWarning,
-)
+- **Addition** (`+`) concatenates features, giving each input its own contribution.
+- **Multiplication** (`*`) forms products of features, allowing interactions
+  between inputs.
 
-warnings.filterwarnings(
-    "ignore",
-    message=(
-        "invalid value encountered in div "
-    ),
-    category=RuntimeWarning,
-)
+The resulting objects use the same `compute_features` and `evaluate_on_grid`
+methods as individual bases. They can also be combined with other bases.
+
+In a GLM, these features contribute to the **linear predictor**. An additive
+basis therefore describes additive contributions before the inverse link
+function, not necessarily additive effects on the predicted mean.
+
+This page shows how to [combine two bases](composite_basis_2d),
+[build larger compositions](basis-larger-compositions), and
+[access and configure their components](basis-component-access).
+
+```{contents}
+:local:
+:depth: 2
 ```
 
-(composing_basis_function)=
-# Composing Basis Functions
-
-## Background
-
-In many cases, it's necessary to model the response of a neuron to multiple different inputs
-(such as velocity, spatial position, LFP phase, etc.). Such response functions can often be expressed as a linear
-combination of some multidimensional basis elements.
-
-In this document, we introduce two strategies for defining a high-dimensional basis function by combining
-two lower-dimensional bases. We refer to these strategies as "addition" and "multiplication" of bases,
-and the resulting basis objects will be referred to as additive or multiplicative basis respectively: additive bases have their component bases operate *independently*, whereas multiplicative bases take the *outer product*. And these composite basis objects can be constructed using other composite bases, so that you can combine them as much as you'd like!
-
-More precisely, let's say we have two inputs $\mathbf{x} \in \mathbb{R}^N,\; \mathbf{y}\in \mathbb{R}^M$.
-Let's say we've defined two basis functions for these inputs:
-
-- $ [ a_0 (\mathbf{x}), ..., a_{k-1} (\mathbf{x}) ] $ for $\mathbf{x}$
-- $ [b_0 (\mathbf{y}), ..., b_{h-1} (\mathbf{y}) ] $ for $\mathbf{y}$.
-
-These basis functions can be combined in the following ways:
-
-1. **Addition:** If we assume that there is no interaction between the stimuli, the response function can be adequately described by the sum of the individual components. The function is defined as:
-
-   $$
-   f(\mathbf{x}, \mathbf{y}) \approx \sum_{i=0}^{k-1} \alpha_{i} \, a_i (\mathbf{x})  + \sum_{j=0}^{h-1} \beta_j b_j(\mathbf{y}).
-   $$
-
-   The resulting additive basis simply consists of the concatenation of the two basis sets:
-
-   $$
-   [A_0 (\mathbf{x}, \mathbf{y}), ..., A_{k+h-1} (\mathbf{x}, \mathbf{y})],
-   $$
-
-   where
-
-   $$
-   A_j(\mathbf{x}, \mathbf{y}) = \begin{cases} a_j(\mathbf{x}) &\text{if }\; j \leq k-1 \\
-   b_{j-k+1}(\mathbf{y}) &\text{otherwise.} \end{cases}
-   $$
-
-   Note that we have a total of $k+h$ basis elements, and that each element is constant in one of the axis.
-
-2. **Multiplication:** If we expect the response function to capture arbitrary interactions between the inputs, we can approximate it as the external product of the two bases:
-
-   $$
-   f(\mathbf{x}, \mathbf{y}) \approx \sum_{i=0}^{k-1}\sum_{j=0}^{h-1} \alpha_{ij} \, a_i (\mathbf{x}) b_j(\mathbf{y}).
-   $$
-
-   In this case, the resulting basis consists of the $h \cdot k$ products of the individual bases:
-
-   $$
-   [A_0(\mathbf{x}, \mathbf{y}),..., A_{k \cdot h-1}(\mathbf{x}, \mathbf{y})],
-   $$
-
-   where,
-
-   $$
-   A_{i \cdot h + j}(\mathbf{x}, \mathbf{y}) = a_i(\mathbf{x})b_{j}(\mathbf{y}), \; \text{for} \; i=0,\dots, k-1 \; \text{ and } \; j=0,\dots,h-1.
-   $$
-
-In the subsequent sections, we will:
-
-1. Demonstrate the definition, evaluation, and visualization of 2D additive and multiplicative bases.
-2. Illustrate how to iteratively apply addition and multiplication operations to extend to dimensions beyond two.
-
 (composite_basis_2d)=
-## 2D Basis Functions
+## Combining two bases
 
-Consider an instance where we want to capture a neuron's response to an animal's position within a given arena.
-In this scenario, the stimuli are the 2D coordinates (x, y) that represent the animal's position at each time point.
-
-
-
-(basis-addition)=
-### Additive Basis Object
-One way to model the response to our 2D stimuli is to hypothesize that it decomposes into two factors:
-one due to the x-coordinate and another due to the y-coordinate. We can express this relationship as:
-
-$$
-f(x,y) \approx \sum_i \alpha_i \cdot a_i(x) + \sum_j \beta_j \cdot b_j(y).
-$$
-
-Here, we simply add two basis objects, `a_basis` and `b_basis`, together to define the additive basis.
+Consider a model of activity as a function of two-dimensional position.
+We define one basis for the x-coordinate and another for the y-coordinate:
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
 import numpy as np
 import nemos as nmo
 
-# Define 1D basis objects
-a_basis = nmo.basis.MSplineEval(n_basis_funcs=15, order=3, label="a")
-b_basis = nmo.basis.RaisedCosineLogEval(n_basis_funcs=14, label="b")
+x_basis = nmo.basis.BSplineEval(
+    n_basis_funcs=6, order=3, bounds=(0, 1), label="x"
+)
+y_basis = nmo.basis.MSplineEval(
+    n_basis_funcs=5, order=3, bounds=(0, 1), label="y"
+)
 
-# Define the 2D additive basis object
-additive_basis = a_basis + b_basis
+rng = np.random.default_rng(0)
+x_coord = rng.uniform(size=200)
+y_coord = rng.uniform(size=200)
+```
+
+Each array contains one coordinate per sample. The two bases need not belong
+to the same family.
+
+(basis-addition)=
+### Addition: separate contributions
+
+Add the bases to represent a sum of functions of the two coordinates:
+
+$$
+f(x, y) \approx
+\sum_{i=0}^{k-1} \alpha_i a_i(x)
++
+\sum_{j=0}^{h-1} \beta_j b_j(y).
+$$
+
+Here, $a_i$ and $b_j$ are the basis functions for x and y.
+The contribution of x does not depend on y, and vice versa.
+
+```{code-cell} ipython3
+additive_basis = x_basis + y_basis
 additive_basis
 ```
 
-Evaluating the additive basis will require two inputs, one for each coordinate.
-The total number of elements of the additive basis will be the sum of the elements of the 1D basis.
+Pass one input per component, in left-to-right order:
 
 ```{code-cell} ipython3
-# Define a trajectory with 1000 time-points representing the recorded trajectory of the animal
-T = 1000
-
-# Define two variables
-x_coord = np.linspace(0, 1, 1000)
-y_coord = np.linspace(0, 1, 1000)
-
-# Evaluate the basis functions for the given trajectory.
-eval_basis = additive_basis.compute_features(x_coord, y_coord)
-
-print(f"Sum of two 1D splines with {eval_basis.shape[1]} "
-      f"basis element and {eval_basis.shape[0]} samples:\n"
-      f"\t- a_basis had {additive_basis['a'].n_basis_funcs} elements.\n"
-      f"\t- b_basis had {additive_basis['b'].n_basis_funcs} elements.")
+additive_features = additive_basis.compute_features(x_coord, y_coord)
+additive_features.shape
 ```
 
-(plotting-2d-additive-basis-elements)=
-#### Plotting 2D Additive Basis Elements
-Let's select and plot a basis element from each of the basis we added.
+The output has shape `(200, 11)`: six features for x followed by five for y.
+Addition **concatenates feature columns**; it does not add their values.
+
+Equivalently, if the individual feature matrices are $X_x$ and $X_y$,
+
+$$
+X_{\mathrm{add}} = [X_x \mid X_y].
+$$
 
 ```{code-cell} ipython3
-basis_a_element = 5
-basis_b_element = 1
-# Plot the 1D basis elements
-fig, axs = plt.subplots(1, 2, figsize=(6, 3))
+x_features = x_basis.compute_features(x_coord)
+y_features = y_basis.compute_features(y_coord)
 
-axs[0].set_title(f"$a_{{{basis_a_element}}}(x)$", color="b")
-axs[0].plot(x_coord, a_basis.compute_features(x_coord), "grey", alpha=.3)
-axs[0].plot(x_coord, a_basis.compute_features(x_coord)[:, basis_a_element], "b")
-axs[0].set_xlabel("x-coord")
-
-axs[1].set_title(f"$b_{{{basis_b_element}}}(x)$", color="b")
-axs[1].plot(y_coord, b_basis.compute_features(x_coord), "grey", alpha=.3)
-axs[1].plot(y_coord, b_basis.compute_features(x_coord)[:, basis_b_element], "b")
-axs[1].set_xlabel("y-coord")
-plt.tight_layout()
-```
-
-We can visualize how these elements are extended in 2D by evaluating the additive basis
-on a grid of points that spans its domain and plotting the result.
-We use the `evaluate_on_grid` method for this.
-
-```{code-cell} ipython3
-X, Y, Z = additive_basis.evaluate_on_grid(200, 200)
-```
-
-We can select the indices of the 2D additive basis that corresponds to the 1D original elements.
-
-```{code-cell} ipython3
-basis_elem_idx = [basis_a_element, a_basis.n_basis_funcs + basis_b_element]
-```
-
-Finally, we can plot the 2D counterparts.
-
-```{code-cell} ipython3
-_, axs = plt.subplots(1, 2, subplot_kw={'aspect': 1})
-
-# Plot the corresponding 2D elements.
-# As expected, each element will be constant on one of the axis.
-axs[0].set_title(f"$A_{{{basis_elem_idx[0]}}}(x,y) = "
-                 f"a_{{{basis_a_element}}}(x)$", color="b")
-
-axs[1].set_title(f"$A_{{{basis_elem_idx[1]}}}(x,y) = "
-                 f"b_{{{basis_b_element}}}(x)$", color="b")
-
-for cc in range(len(basis_elem_idx)):
-    axs[cc].contourf(X, Y, Z[..., basis_elem_idx[cc]], cmap="Blues")
-    axs[cc].set_xlabel("x-coord")
-    axs[cc].set_ylabel("y-coord")
-plt.tight_layout()
-plt.show()
-```
-
-If we don't want to do the index algebra ourself, we can use the `split_by_feature` method to split `Z` for each additive element of the basis.
-
-```{code-cell} ipython3
-Z_split = additive_basis.split_by_feature(Z, axis=-1)
-print(Z_split["a"].shape, Z_split["b"].shape)
-```
-
-And then index directly the splitted array.
-
-```{code-cell} ipython3
-element_a, element_b = Z_split["a"][basis_a_element], Z_split["b"][basis_b_element]
+np.allclose(
+    additive_features,
+    np.concatenate([x_features, y_features], axis=1),
+)
 ```
 
 (basis-multiplication)=
-### Multiplicative Basis Object
+### Multiplication: interactions
 
-If the aim is to capture interactions between the coordinates, the response function can be modeled as the external
-product of two 1D basis functions. The approximation of the response function in this scenario would be:
+Multiply the bases to represent dependence on combinations of x and y:
 
 $$
-f(x, y) \approx \sum_{ij} \alpha_{ij} \, a_i (x) b_j(y).
+f(x, y) \approx
+\sum_{i=0}^{k-1}\sum_{j=0}^{h-1}
+\alpha_{ij} a_i(x)b_j(y).
 $$
 
-In this model, we define the 2D basis function as the product of two 1D basis objects.
-This allows the response to capture non-linear and interaction effects between the x and y coordinates.
+The contribution associated with x can now vary with y.
+The shapes that can be represented still depend on the chosen basis families
+and numbers of functions.
 
 ```{code-cell} ipython3
-# 2D basis function as the product of the two 1D basis objects
-prod_basis = a_basis * b_basis
+product_basis = x_basis * y_basis
+product_features = product_basis.compute_features(x_coord, y_coord)
+
+product_features.shape
 ```
 
-Again evaluating the basis will require 2 inputs.
-The number of elements of the product basis will be the product of the elements of the two 1D bases.
+The output has shape `(200, 30)`: one column for each of the $6 \times 5$
+pairs of basis functions.
+
+Products are formed **within each sample**, not between different samples:
+
+$$
+X_{\mathrm{prod}}[t, ih+j]
+=
+X_x[t, i]X_y[t, j].
+$$
 
 ```{code-cell} ipython3
-# Evaluate the product basis at the x and y coordinates
-eval_basis = prod_basis.compute_features(x_coord, y_coord)
+expected = (
+    x_features[:, :, None] * y_features[:, None, :]
+).reshape(x_coord.size, -1)
 
-# Output the number of elements and samples of the evaluated basis,
-# as well as the number of elements in the original 1D basis objects
-print(f"Product of two 1D splines with {eval_basis.shape[1]} "
-      f"basis element and {eval_basis.shape[0]} samples:\n"
-      f"\t- a_basis had {a_basis.n_basis_funcs} elements\n\t- b_basis had {b_basis.n_basis_funcs} elements.")
+np.allclose(product_features, expected)
 ```
 
-#### Plotting 2D Multiplicative Basis Elements
-Plotting works in the same way as before. To demonstrate that, we select a few pairs of 1D basis elements,
-and we visualize the corresponding product.
+For these one-dimensional inputs, the feature counts are:
 
-```{code-cell} ipython3
-X, Y, Z = prod_basis.evaluate_on_grid(200, 200)
-
-# basis element pairs
-element_pairs = [[0, 0], [5, 1], [10, 5]]
-
-# plot the 1D basis element and their product
-fig, axs = plt.subplots(3,3,figsize=(8, 6))
-cc = 0
-for i, j in element_pairs:
-    # plot the element form a_basis
-    axs[cc, 0].plot(x_coord, a_basis.compute_features(x_coord), "grey", alpha=.3)
-    axs[cc, 0].plot(x_coord, a_basis.compute_features(x_coord)[:, i], "b")
-    axs[cc, 0].set_title(f"$a_{{{i}}}(x)$",color='b')
-
-    # plot the element form b_basis
-    axs[cc, 1].plot(y_coord, b_basis.compute_features(y_coord), "grey", alpha=.3)
-    axs[cc, 1].plot(y_coord, b_basis.compute_features(y_coord)[:, j], "b")
-    axs[cc, 1].set_title(f"$b_{{{j}}}(y)$",color='b')
-
-    # select & plot the corresponding product basis element
-    k = i * b_basis.n_basis_funcs + j
-    axs[cc, 2].contourf(X, Y, Z[:, :, k], cmap='Blues')
-    axs[cc, 2].set_title(fr"$A_{{{k}}}(x,y) = a_{{{i}}}(x) \cdot b_{{{j}}}(y)$", color='b')
-    axs[cc, 2].set_xlabel('x-coord')
-    axs[cc, 2].set_ylabel('y-coord')
-    axs[cc, 2].set_aspect("equal")
-
-    cc += 1
-axs[2, 0].set_xlabel('x-coord')
-axs[2, 1].set_xlabel('y-coord')
-
-plt.tight_layout()
-```
+| Composition | Feature count | Example |
+| --- | --- | --- |
+| `x_basis + y_basis` | $k + h$ | 11 |
+| `x_basis * y_basis` | $k \times h$ | 30 |
 
 :::{note}
-Basis objects of different types can be combined through multiplication or addition.
-This feature is particularly useful when one of the axes represents a periodic variable and another is non-periodic.
-A practical example would be characterizing the responses to position
-in a linear maze and the LFP phase angle.
+Multiple channels passed to a single basis are transformed independently.
+Multiplying bases explicitly creates interactions between their feature columns.
 :::
 
-N-Dimensional Basis
--------------------
-Sometimes it may be useful to model even higher dimensional interactions, for example between the heding direction of
-an animal and its spatial position. In order to model an N-dimensional response function, you can combine
-N 1D basis objects using additions and multiplications.
+(basis-composition-visualization)=
+## Visualizing composed bases
+
+`compute_features(x_coord, y_coord)` evaluates paired observations:
+`x_coord[t]` and `y_coord[t]` belong to the same sample.
+
+In contrast, `evaluate_on_grid` evaluates all combinations of grid coordinates:
+
+```{code-cell} ipython3
+grid_x, grid_y, additive_values = additive_basis.evaluate_on_grid(60, 60)
+_, _, product_values = product_basis.evaluate_on_grid(60, 60)
+
+additive_values.shape, product_values.shape
+```
+
+The shapes are `(60, 60, 11)` and `(60, 60, 30)`.
+The first two axes index grid locations; the last indexes basis functions.
+
+(plotting-2d-additive-basis-elements)=
+### Additive and product elements
+
+An additive element depends on only one coordinate, so it is constant along
+the other coordinate. A product element combines dependence on both.
+
+Here we select one function from each component and their product:
+
+```{code-cell} ipython3
+i, j = 2, 2
+
+x_element = additive_values[..., i]
+y_element = additive_values[..., x_basis.n_basis_funcs + j]
+product_element = product_values[..., i * y_basis.n_basis_funcs + j]
+```
+
+```{code-cell} ipython3
+:tags: [hide-input]
+
+fig, axes = plt.subplots(
+    1, 3, figsize=(9, 3), sharex=True, sharey=True
+)
+elements = (x_element, y_element, product_element)
+titles = (
+    rf"$a_{{{i}}}(x)$",
+    rf"$b_{{{j}}}(y)$",
+    rf"$a_{{{i}}}(x)b_{{{j}}}(y)$",
+)
+
+for ax, element, title in zip(axes, elements, titles):
+    ax.contourf(grid_x, grid_y, element, cmap="Blues")
+    ax.set(title=title, xlabel="x-coordinate", aspect="equal")
+
+axes[0].set_ylabel("y-coordinate")
+fig.tight_layout()
+```
+
+### Splitting additive features
+
+Use `split_by_feature` to retrieve additive feature blocks by label,
+without calculating column offsets:
+
+```{code-cell} ipython3
+feature_blocks = additive_basis.split_by_feature(
+    additive_features, axis=1
+)
+
+feature_blocks["x"].shape, feature_blocks["y"].shape
+```
+
+The blocks have shapes `(200, 6)` and `(200, 5)`.
+
+The same method works on grid values. Specify the last axis as the feature axis:
+
+```{code-cell} ipython3
+grid_blocks = additive_basis.split_by_feature(
+    additive_values, axis=-1
+)
+
+x_element = grid_blocks["x"][..., i]
+y_element = grid_blocks["y"][..., j]
+```
+
+Index basis functions along the **last axis**, leaving the grid axes intact.
+
+(basis-larger-compositions)=
+## Building larger compositions
+
+Addition and multiplication can be nested to express different model structures.
+Use parentheses to make the intended grouping clear.
+
+### Combining interactions and separate contributions
+
+For example, model a two-dimensional position effect together with a separate
+speed effect:
+
+$$
+f(x, y, v) \approx
+\sum_{i,j} \alpha_{ij} a_i(x)b_j(y)
++
+\sum_{\ell} \gamma_\ell c_\ell(v).
+$$
+
+```{code-cell} ipython3
+position_basis = x_basis * y_basis
+position_basis.label = "position"
+
+speed_basis = nmo.basis.RaisedCosineLinearEval(
+    n_basis_funcs=4, bounds=(0, 1), label="speed"
+)
+combined_basis = position_basis + speed_basis
+
+speed = rng.uniform(size=x_coord.size)
+combined_features = combined_basis.compute_features(
+    x_coord, y_coord, speed
+)
+
+combined_features.shape
+```
+
+The output has shape `(200, 34)`: 30 position features and four speed features.
+
+Although the outer composition has two components, `compute_features`
+takes **three inputs**, one for each atomic basis in left-to-right order.
+
+Multiplying by the speed basis instead would allow position–speed interactions:
+
+```{code-cell} ipython3
+interaction_basis = position_basis * speed_basis
+interaction_basis.compute_features(x_coord, y_coord, speed).shape
+```
+
+This produces `(200, 120)` features.
+
+### Repeated products
+
+The power operator is a shortcut for repeated multiplication:
+
+```{code-cell} ipython3
+base = nmo.basis.RaisedCosineLinearEval(
+    n_basis_funcs=4, bounds=(0, 1)
+)
+power_basis = base**3
+
+power_features = power_basis.compute_features(
+    x_coord, y_coord, speed
+)
+power_features.shape
+```
+
+This is equivalent to `base * base * base`, producing `(200, 64)` features.
+It still takes three inputs: it does not cube the values of a single
+feature matrix.
 
 :::{warning}
-If you multiply basis together, the dimension of the evaluated basis function
-will increase exponentially with the number of dimensions potentially causing memory errors.
-For example, evaluating a product of $N$ 1D bases with $T$ samples and $K$ basis element,
-will output a $K^N \times T$ matrix.
+Product feature counts grow quickly. For $N$ one-dimensional inputs with
+$K$ basis functions each, `compute_features` returns a matrix of shape
+$(T, K^N)$, where $T$ is the number of samples.
+
+Grid evaluation also grows with the number of grid locations. Using $G$
+points per input produces $G^N K^N$ values.
 :::
 
-```{code-cell} ipython3
-T = 10
-n_basis = 8
+### Combining evaluation and convolution
 
-a_basis = nmo.basis.RaisedCosineLinearEval(n_basis_funcs=n_basis)
-b_basis = nmo.basis.RaisedCosineLinearEval(n_basis_funcs=n_basis)
-c_basis = nmo.basis.RaisedCosineLinearEval(n_basis_funcs=n_basis)
-
-prod_basis_3 = a_basis * b_basis * c_basis
-samples = np.linspace(0, 1, T)
-eval_basis = prod_basis_3.compute_features(samples, samples, samples)
-
-print(f"Product of three 1D splines results in {prod_basis_3.n_basis_funcs} "
-      f"basis elements.\nEvaluation output of shape {eval_basis.shape}")
-```
-
-The evaluation of the product of 3 basis is a 4 dimensional tensor; we can visualize slices of it.
+Evaluation and convolution bases can also be composed. For example,
+combine a position-dependent contribution with a spike-history contribution:
 
 ```{code-cell} ipython3
-X, Y, W, Z = prod_basis_3.evaluate_on_grid(30, 30, 30)
+history_basis = nmo.basis.RaisedCosineLogConv(
+    n_basis_funcs=3, window_size=10, label="history"
+)
+position_history_basis = position_basis + history_basis
 
-# select any slice
-slices = [17, 18, 19]
-basis_elem_idx = 300
-vmax = Z[:, :, slices, basis_elem_idx].max()
-fig, axs = plt.subplots(1, 3, figsize=(8, 3))
-cnt = 0
-for slice_i in slices:
-    X_slice = X[:, :, slice_i]
-    Y_slice = Y[:, :, slice_i]
+spikes = rng.poisson(lam=0.1, size=x_coord.size)
+position_history_features = position_history_basis.compute_features(
+    x_coord, y_coord, spikes
+)
 
-    Z_slice = Z[:, :, slice_i]
-    axs[cnt].contourf(X_slice, Y_slice, Z_slice[:, :, basis_elem_idx],
-                      cmap='Blues', vmin=0, vmax=vmax)
-    axs[cnt].set_title(f"Slice {slice_i}")
-    cnt += 1
-
-plt.suptitle(f"Basis element: {basis_elem_idx}")
-plt.tight_layout()
-plt.show()
-
-# Check sparsity
-print(f"Sparsity check: {(Z == 0).sum() / Z.size * 100: .2f}% of the evaluated basis is null.")
+position_history_features.shape
 ```
+
+The output has shape `(200, 33)`: 30 position features and three history
+features. Each component transforms its own input before the results are
+combined.
+
+The convolution block retains its usual padding. With the default causal
+settings, its first 10 rows contain `NaN`.
+
+Use `compute_features` to construct these model inputs.
+`evaluate_on_grid` visualizes basis functions; it does not filter a recording.
+
+(basis-component-access)=
+## Accessing components
+
+Composite bases store their two operands as `basis1` and `basis2`.
+Larger compositions therefore form a tree:
+
+```{code-cell} ipython3
+combined_basis
+```
+
+For `combined_basis`, the first operand is the position product and the
+second is the speed basis:
+
+```{code-cell} ipython3
+combined_basis.basis1, combined_basis.basis2
+```
+
+The x-coordinate basis can be reached through the nested structure:
+
+```{code-cell} ipython3
+combined_basis.basis1.basis1
+```
+
+### Retrieving components by label
+
+Labels provide a more readable way to retrieve components:
+
+```{code-cell} ipython3
+combined_basis["x"]
+```
+
+They also work for composite components:
+
+```{code-cell} ipython3
+combined_basis["position"]
+```
+
+Without a custom label, a composite receives an expression-like label,
+such as `"(x + y)"`:
+
+```{code-cell} ipython3
+additive_basis["(x + y)"]
+```
+
+A custom composite label can be assigned after composition, as above,
+or supplied when constructing the composite explicitly:
+
+```{code-cell} ipython3
+named_basis = nmo.basis.AdditiveBasis(
+    nmo.basis.BSplineEval(n_basis_funcs=5, label="input1"),
+    nmo.basis.MSplineEval(n_basis_funcs=5, label="input2"),
+    label="inputs",
+)
+```
+
+### Unique labels
+
+Explicit labels must be unique within a composition. Combining two bases
+with the same explicit label raises an error:
+
+```{code-cell} ipython3
+:tags: [raises-exception]
+
+nmo.basis.BSplineEval(
+    n_basis_funcs=5, label="duplicate"
+) + nmo.basis.MSplineEval(
+    n_basis_funcs=5, label="duplicate"
+)
+```
+
+If labels are omitted, NeMoS generates them from class names and adds
+numerical suffixes when needed:
+
+```{code-cell} ipython3
+unnamed_basis = (
+    nmo.basis.BSplineEval(n_basis_funcs=6)
+    + nmo.basis.BSplineEval(n_basis_funcs=5)
+)
+unnamed_basis
+```
+
+Use informative labels to make component access and parameter configuration
+easier to read.
+
+(basis-composite-parameters)=
+## Configuring component parameters
+
+Retrieve a component by label to inspect or change its parameters:
+
+```{code-cell} ipython3
+combined_basis["x"].n_basis_funcs
+```
+
+```{code-cell} ipython3
+combined_basis["x"].n_basis_funcs = 8
+
+combined_features = combined_basis.compute_features(
+    x_coord, y_coord, speed
+)
+combined_features.shape
+```
+
+The output now has shape `(200, 44)`: $8 \times 5$ position features plus
+four speed features.
+
+Changes to a component are reflected in its containing composite.
+Previously computed feature arrays are not updated; recompute them after
+changing parameters.
+
+### Using `get_params` and `set_params`
+
+`get_params` returns a dictionary of parameters, including component
+parameters identified by their labels:
+
+```{code-cell} ipython3
+params = combined_basis.get_params()
+
+params["x__n_basis_funcs"], params["speed__bounds"]
+```
+
+Component parameter keys use a double underscore:
+
+```text
+<label>__<parameter>
+```
+
+Pass these keys to `set_params` to update multiple parameters together:
+
+```{code-cell} ipython3
+combined_basis.set_params(
+    x__n_basis_funcs=6,
+    speed__n_basis_funcs=5,
+)
+
+combined_basis.compute_features(x_coord, y_coord, speed).shape
+```
+
+The output has shape `(200, 35)`.
+
+Auto-generated labels can also be used as parameter prefixes. Inspect
+`get_params()` for the available keys, or provide explicit labels to keep
+them predictable.
 
 :::{note}
-The evaluated basis is going to be **sparse** if the basis elements support do not cover the
-full domain of the basis.
+`get_params` and `set_params` support scikit-learn parameter configuration.
+These component keys are also used when defining parameter grids for
+cross-validation. See the [pipeline tutorial](sklearn-how-to) for an example.
 :::
-
-
-
-Here we demonstrate a shortcut syntax for multiplying bases of the same class.
-This is achieved using the power operator with an integer exponent.
-
-```{code-cell} ipython3
-# First, let's define a basis `power_basis` that is equivalent to `prod_basis_3`,
-# but we use the power syntax this time:
-power_basis = a_basis**3
-
-# Now, evaluate the `prod_basis_3` on a 30x30x30 grid and get the last item, let's call it `Z_pow`:
-Z_pow_syntax = power_basis.evaluate_on_grid(30, 30, 30)[-1]
-Z_prod_syntax = (a_basis * a_basis * a_basis).evaluate_on_grid(30, 30, 30)[-1]
-
-# We can now assert that the original basis and the new `power_basis` match.
-# If they do, the total number of mismatched entries should be zero.
-print(f"Total mismatched entries: {(Z_pow_syntax != Z_prod_syntax).sum()}")
-```

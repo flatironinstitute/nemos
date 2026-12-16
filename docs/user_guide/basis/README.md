@@ -17,7 +17,7 @@ the features a model uses to make predictions.
 They can represent non-linear dependence on variables such as position or speed,
 or temporal effects such as spike history and stimulus integration.
 
-More formally, a basis is a collection of functions, $\psi_1, \ldots, \psi_n$,
+Formally, a basis is a collection of functions, $\psi_1, \ldots, \psi_n$,
 whose weighted sum approximates a relationship of interest:
 
 $$
@@ -187,8 +187,7 @@ conv_basis = nmo.basis.BSplineConv(
 Both objects use six cubic B-splines (`order=4`). More basis functions
 generally allow more flexible shapes, but introduce more coefficients to fit.
 The convolution basis also requires a `window_size`, measured in samples.
-
-Other parameters depend on the family; see the class documentation.
+Other parameters depend on the family, see the class documentation.
 
 (basis-computing-features)=
 ### Computing features
@@ -206,9 +205,6 @@ eval_features.shape, conv_features.shape
 
 Both outputs have shape `(100, 6)`: one row per sample and one column per
 basis function. Either matrix can be used as model input.
-
-Convolution features contain `NaN` where a complete window is unavailable;
-see [Convolution](basis-convolution) for details.
 
 NumPy and JAX arrays use the same interface:
 
@@ -233,8 +229,7 @@ features = eval_basis.compute_features(time_series)
 features
 ```
 
-Convolution is performed separately within each interval of the time
-support. See [Handling disjoint epochs](basis-disjoint-epochs) for details.
+Convolution is performed separately within each interval of the time support.
 
 ### Multi-dimensional inputs
 
@@ -254,9 +249,8 @@ features = basis.compute_features(inputs)
 features.shape
 ```
 
-The output has shape `(50, 30)`: each of the $3 \times 2$ input channels
-produces five features. This transforms channels independently; it does
-not create interactions between them.
+The output has shape `(50, 30)`: each of the $3 \times 2$ input channels produces five features.
+This transforms channels independently, it does not create interactions between them.
 
 `split_by_feature` restores the channel dimensions:
 
@@ -297,16 +291,14 @@ ax.set(xlabel="Input value", ylabel="Basis value", title="B-spline basis")
 fig.tight_layout()
 ```
 
-Use this method to inspect the basis functions; use `compute_features`
-to transform your data.
+Use this method to inspect the basis functions, use `compute_features` to transform your data.
 
 (basis-types)=
 (eval-vs-conv)=
 ## Basis types
 
-Evaluation and convolution use the same basis functions differently:
-evaluation represents dependence on an input value, while convolution
-represents dependence on time lags.
+Evaluation and convolution use the same basis functions differently.
+Evaluation represents dependence on an input value, while convolution represents dependence on time lags.
 
 ### Evaluation
 
@@ -316,18 +308,16 @@ $$
 X_{t,i} = \psi_i(x_t).
 $$
 
-The model's weighted sum of these features represents a function of the
-input value. For example, it can describe how activity varies with position.
+The model's weighted sum of these features represents a function of the input value.
+For example, it can describe how activity varies with position.
 
-For fixed basis support, the features at sample $t$ depend only on $x_t$,
-not on neighboring samples.
+For fixed basis support, the features at sample $t$ depend only on $x_t$, not on neighboring samples.
 
 (basis-support)=
 #### Setting the support
 
-By default, bases such as `BSplineEval` determine their input range from
-the supplied samples. Set `bounds` to use a fixed range, for example to
-keep the same support across experimental sessions:
+By default, bases such as `BSplineEval` determine their input range from the supplied samples.
+Set `bounds` to use a fixed range, for example to keep the same support across experimental sessions:
 
 ```{code-cell} ipython3
 bounded_basis = nmo.basis.BSplineEval(
@@ -337,8 +327,8 @@ bounded_basis = nmo.basis.BSplineEval(
 bounded_basis.compute_features(np.array([0.5, 0.1]))
 ```
 
-The value `0.5` is within the support; `0.1` is outside it. Samples outside
-the bounds return `fill_value`, which defaults to `NaN`.
+The value `0.5` is within the support, `0.1` is outside it.
+Samples outside the bounds return `fill_value`, which defaults to `NaN`.
 
 Compare the default range with explicit bounds:
 
@@ -374,8 +364,8 @@ $$
 
 where $\tau$ denotes the time lag.
 
-`window_size` sets the filter duration in samples. For example, a window
-of 10 samples spans 100 ms when samples are 10 ms apart.
+`window_size` sets the filter duration in samples.
+For example, a window of 10 samples spans 100ms when samples are 10ms apart.
 
 Here we construct three features from synthetic spike counts:
 
@@ -393,25 +383,20 @@ history_features.shape
 
 NeMoS computes convolution only where the full window overlaps the input
 (`"valid"` mode), then pads with `NaN` to preserve sample alignment.
-Missing history is therefore not treated as zero activity.
+So, missing history is not treated as zero activity.
 
 By default, predictors are causal and exclude the current sample.
-Here, the first 10 rows contain `NaN` because a complete history is
-unavailable.
+Here, the first 10 rows contain `NaN` because a complete history is unavailable.
 
 #### Causal, anti-causal and acausal predictors
 
-Set `predictor_causality` through `conv_kwargs` to choose the temporal
-alignment:
+Set `predictor_causality` through `conv_kwargs` to choose the temporal alignment:
 
 | Setting | Input relative to the prediction | Example |
 | --- | --- | --- |
 | `"causal"` (default) | Past samples | Spike-history effects |
 | `"anti-causal"` | Future samples | Activity preceding movement onset |
 | `"acausal"` | Samples on both sides | Activity around an event |
-
-These settings describe temporal alignment, not evidence of a causal
-relationship.
 
 ```{code-cell} ipython3
 causalities = ("causal", "anti-causal", "acausal")
@@ -459,16 +444,13 @@ axes[-1].set_xlabel("Sample")
 fig.tight_layout()
 ```
 
-For additional convolution settings, see
-{func}`~nemos.convolve.create_convolutional_predictor`.
-
 (basis-disjoint-epochs)=
 ## Handling disjoint epochs
 
 A recording may contain separate trials or intervals divided by gaps.
 For Pynapple inputs, NeMoS uses the intervals in `time_support` to
-convolve each epoch independently: samples from one epoch never contribute
-to features in another.
+convolve each epoch independently.
+Samples from one epoch never contribute to features in another.
 
 Here we restrict a spike-count time series to two epochs:
 
@@ -490,8 +472,7 @@ epoch_features = epoch_basis.compute_features(epoch_counts)
 epoch_features.shape
 ```
 
-The output has shape `(100, 3)` and retains the timestamps and time support
-of `epoch_counts`.
+The output has shape `(100, 3)` and retains the timestamps and time support of `epoch_counts`.
 
 ### Undefined samples at epoch boundaries
 
@@ -504,8 +485,8 @@ invalid = np.isnan(epoch_features.values).any(axis=1)
 invalid.sum()
 ```
 
-Anti-causal predictors leave undefined samples at the end of each epoch;
-acausal predictors leave them at both ends.
+Anti-causal predictors leave undefined samples at the end of each epoch,
+and acausal predictors leave them at both ends.
 
 ### Fitting with padded features
 
@@ -517,8 +498,8 @@ model = nmo.glm.GLM()
 model.fit(epoch_features, epoch_counts)
 ```
 
-Here, the fit uses the remaining 80 samples. Do not replace the padded
-values with zeros: they indicate unavailable history, not an absence of spikes.
+Here, the fit uses the remaining 80 samples.
+Do not replace the padded values with zeros, they indicate unavailable history, not an absence of spikes.
 
 :::{note}
 Epoch boundaries must be represented in the Pynapple object's `time_support`.
