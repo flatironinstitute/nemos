@@ -14,12 +14,17 @@ kernelspec:
 (categorical_identifiability)=
 # Technical Note: Redundancy in Categorical Designs
 
-In this notebook, we're discussing a basic issue with categorical predictors in linear (and related) models. Thus, we'll discuss this problem using the following notation:
+In this notebook, we're discussing a basic issue with categorical predictors in linear (and related) models.
+Thus, we'll discuss this problem using the following notation:
 
 - $X \in \mathbb{R}^{N \times F}$ is the N-samples by F-features design matrix.
 - $w \in \mathbb{R}^F$ are the model coefficients.
 - $c \in \mathbb{R}$ is the model intercept.
 
+```{contents}
+:local:
+:depth: 2
+```
 
 ## Why Does Redundancy Arise?
 

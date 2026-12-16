@@ -44,6 +44,11 @@ warnings.filterwarnings(
 
 The Fourier basis uses a slightly different API from other bases in NeMoS. This page covers everything you need to use it.
 
+```{contents}
+:local:
+:depth: 2
+```
+
 ## One-Dimensional Fourier Basis
 
 A one-dimensional Fourier basis is a complex basis whose elements are
