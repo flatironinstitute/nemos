@@ -1,3 +1,15 @@
+---
+jupytext:
+  text_representation:
+    extension: .md
+    format_name: myst
+    format_version: 0.13
+kernelspec:
+  display_name: Python 3 (ipykernel)
+  language: python
+  name: python3
+---
+
 # Custom
 
 A basis can be built from your own functions with `CustomBasis`.
@@ -10,7 +22,9 @@ import nemos as nmo
 x = jnp.linspace(0, 2 * jnp.pi, 100)
 
 basis = nmo.basis.CustomBasis(funcs=[jnp.sin, jnp.cos])
-features = basis.compute_features(x)  # Shape: (100, 2)
+features = basis.compute_features(x)
+
+features.shape
 ```
 
 Each column contains the output of one function, here sine and cosine, respectively.

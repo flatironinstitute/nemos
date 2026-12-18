@@ -1,3 +1,15 @@
+---
+jupytext:
+  text_representation:
+    extension: .md
+    format_name: myst
+    format_version: 0.13
+kernelspec:
+  display_name: Python 3 (ipykernel)
+  language: python
+  name: python3
+---
+
 # scikit-learn Transformers
 
 Any basis can be converted into a scikit-learn transformer using `to_transformer()`.
@@ -7,12 +19,14 @@ The resulting object provides `fit`, `transform`, and `fit_transform` methods fo
 import numpy as np
 import nemos as nmo
 
-# Transformers accept a single 2D array: (n_samples, n_features).
+# Transformers accept a single 2D array: (n_samples, n_features)
 x = np.linspace(0, 1, 100)[:, np.newaxis]
 
 basis = nmo.basis.BSplineEval(n_basis_funcs=5, bounds=(0, 1))
 transformer = basis.to_transformer()
-features = transformer.fit_transform(x)  # shape: (100, 5)
+features = transformer.fit_transform(x)
+
+features.shape
 ```
 
 For evaluation bases whose domain depends on `bounds`, set those bounds explicitly before transforming.
