@@ -37,14 +37,6 @@ warnings.filterwarnings(
     message="Ignoring cached namespace 'core'",
     category=UserWarning,
 )
-
-warnings.filterwarnings(
-    "ignore",
-    message=(
-        "invalid value encountered in div "
-    ),
-    category=RuntimeWarning,
-)
 ```
 
 (finegrained_regularization)=
@@ -113,7 +105,7 @@ The same structures work with [`Lasso`](nemos.regularizer.Lasso). For [`ElasticN
 
 ## One strength per neuron
 
-A [`PopulationGLM`](nemos.glm.PopulationGLM) fits one set of coefficients per neuron, and each leaf of the strength takes one entry per neuron along its last axis:
+A [`PopulationGLM`](nemos.glm.PopulationGLM) fits one set of coefficients per neuron, so each leaf of the coefficients has shape `(n_features, n_neurons)`. Each leaf of the strength is either a scalar, shared by all coefficients and neurons, or an array of that same shape:
 
 ```{code-cell} ipython3
 # we'll create a second neuron with twice the amount of spikes
