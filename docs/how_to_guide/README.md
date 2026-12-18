@@ -63,6 +63,15 @@ simulate_coupled_population.md
 
 :::{grid-item-card}
 
+```{toctree}
+:maxdepth: 2
+
+finegrained_regularization.md
+```
+:::
+
+:::{grid-item-card}
+
 <figure>
 <a href="handle_silent_neurons.html">
 <img src="../_static/thumbnail_silent_neurons.svg" style="height: 100px", alt="Silent neurons."/>
@@ -88,6 +97,46 @@ handle_silent_neurons.md
 :maxdepth: 2
 
 model_selection.md
+```
+:::
+
+::::
+
+## Scoring and Model Comparison
+
+::::{grid} 1 2 3 3
+
+:::{grid-item-card}
+
+$$\mathcal{L}_0$$
+
+```{toctree}
+:maxdepth: 2
+:caption: Scoring and Model Comparison
+
+null_model_log_likelihood.md
+```
+:::
+
+:::{grid-item-card}
+
+$$\frac{\mathcal{L} - \mathcal{L}_0}{N \log 2}$$
+
+```{toctree}
+:maxdepth: 2
+
+log_likelihood_bits_per_spike.md
+```
+:::
+
+:::{grid-item-card}
+
+$$-2\mathcal{L} + 2k$$
+
+```{toctree}
+:maxdepth: 2
+
+compute_aic.md
 ```
 :::
 

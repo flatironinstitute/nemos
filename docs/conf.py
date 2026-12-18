@@ -229,8 +229,9 @@ def generate_diagrams(app):
     script.
     """
     import observation_model_scheme
-
+    import regularizer_scheme
     observation_model_scheme.main()
+    regularizer_scheme.main()
 
 
 def generate_dark_diagrams(app):

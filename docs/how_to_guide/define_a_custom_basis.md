@@ -11,6 +11,7 @@ kernelspec:
 nemos_tags:
   model: []
   observation_model: []
+  regularizer: []
   signal: [continuous]
   topic: [custom components, feature design]
   data: simulated

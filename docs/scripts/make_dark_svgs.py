@@ -33,6 +33,7 @@ DIAGRAMS = (
     "population_glm.svg",
     "population_classifier_glm.svg",
     "observation_model_scheme.svg",
+    "regularizer_scheme.svg",
 )
 
 # Largest spread between channels for a colour to count as a grey. The inks here
