@@ -1,4 +1,22 @@
 # scikit-learn Transformers
 
-Any basis can be used as a scikit-learn transformer, so that it fits in pipelines and cross-validation.
-See [Using bases as scikit-learn transformers](../sklearn_compatibility/basis_transformer.md).
+Any basis can be converted into a scikit-learn transformer using `to_transformer()`.
+The resulting object provides `fit`, `transform`, and `fit_transform` methods for use in pipelines and cross-validation.
+
+```{code-cell} ipython3
+import numpy as np
+import nemos as nmo
+
+# Transformers accept a single 2D array: (n_samples, n_features).
+x = np.linspace(0, 1, 100)[:, np.newaxis]
+
+basis = nmo.basis.BSplineEval(n_basis_funcs=5, bounds=(0, 1))
+transformer = basis.to_transformer()
+features = transformer.fit_transform(x)  # shape: (100, 5)
+```
+
+For evaluation bases whose domain depends on `bounds`, set those bounds explicitly before transforming.
+If a basis accepts more than one input column, use `set_input_shape()` to specify the input structure.
+
+See [Using bases as scikit-learn transformers](../sklearn_compatibility/basis_transformer.md) for details,
+including composite bases and inputs with multiple columns.
