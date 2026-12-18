@@ -12,7 +12,7 @@ kernelspec:
 ---
 
 (categorical_identifiability)=
-# Technical Note: Redundancy in Categorical Designs
+# Technical note: redundancy in categorical designs
 
 In this notebook, we're discussing a basic issue with categorical predictors in linear (and related) models.
 Thus, we'll discuss this problem using the following notation:
@@ -26,7 +26,7 @@ Thus, we'll discuss this problem using the following notation:
 :depth: 2
 ```
 
-## Why Does Redundancy Arise?
+## Why does redundancy arise?
 
 When the [`Category`](nemos.basis.Category) basis is used as a standalone main-effect predictor
 together with a NeMoS GLM (which always includes an intercept), there are infinitely many coefficient vectors that produce the same linear predictor $X \cdot \mathbf{w} + c$. Let's see why:
@@ -105,7 +105,7 @@ Which column you drop is arbitrary from a model-fit perspective, but determines 
 interpretation: every retained coefficient is the effect of that category *relative to the
 reference*. See [^1] for a full discussion of contrast coding schemes.
 
-## When Redundancy Does Not Arise
+## When redundancy does not arise
 
 Multiplying a `Category` basis with a continuous basis produces *category-specific tuning curves*.
 The intercept is not involved — the interaction columns are already linearly independent — so no
@@ -126,7 +126,7 @@ print("Rank:             ", np.linalg.matrix_rank(X_interact_aug))
 See [](categorical_design_matrices) for worked
 examples of this pattern.
 
-## Effect of Regularization
+## Effect of regularization
 
 If all columns are retained (no reference dropped), whether the fitted coefficients are unique
 depends on the regularizer:
