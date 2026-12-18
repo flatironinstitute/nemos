@@ -946,7 +946,7 @@ class GLMHMM(
             An estimate of the degrees of freedom of the residuals.
         """
         # Convert a pytree to a design-matrix with pytrees
-        X = jnp.hstack(jax.tree_util.tree_leaves(X))
+        X = jnp.hstack([jnp.asarray(x) for x in jax.tree_util.tree_leaves(X)])
 
         if n_samples is None:
             n_samples = X.shape[0]
