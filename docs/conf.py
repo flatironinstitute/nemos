@@ -230,6 +230,7 @@ def generate_diagrams(app):
     """
     import observation_model_scheme
     import regularizer_scheme
+
     observation_model_scheme.main()
     regularizer_scheme.main()
 
