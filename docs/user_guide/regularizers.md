@@ -37,6 +37,16 @@ jax.config.update("jax_enable_x64", True)
 
 A `Regularizer` object implements the machinery for penalizing a loss function and for supporting non-smooth optimization.
 
+```{image} ../assets/regularizer_scheme.svg
+:alt: A regularizer takes the parameters, the loss and the strength, and returns the penalty, the penalized loss, the proximal operator of the penalty, and the solvers it allows.
+:class: only-light
+```
+
+```{image} ../assets/regularizer_scheme_dark.svg
+:alt: A regularizer takes the parameters, the loss and the strength, and returns the penalty, the penalized loss, the proximal operator of the penalty, and the solvers it allows.
+:class: only-dark
+```
+
 Models such as [`GLM`](nemos.glm.GLM) and [`GLMHMM`](nemos.glm_hmm.GLMHMM) store one such object as an attribute and use it to define their penalized loss. You can access it directly as `model.regularizer`.
 
 The rest of this page is organized as follows:
@@ -56,9 +66,9 @@ The rest of this page is organized as follows:
 | --- | --- | --- | --- |
 | [`UnRegularized`](nemos.regularizer.UnRegularized) | none | none | `LBFGS` |
 | [`Ridge`](nemos.regularizer.Ridge) | squared $\ell_2$ norm | {nemos-examples}`shrinkage <regularizer=Ridge>` | `LBFGS` |
-| [`Lasso`](nemos.regularizer.Lasso) | $\ell_1$ norm | {nemos-examples}`sparsity <regularizer=Lasso>` | `ProximalGradient` |
-| [`ElasticNet`](nemos.regularizer.ElasticNet) | weighted sum of the two | {nemos-examples}`shrinkage and sparsity <regularizer=ElasticNet>` | `ProximalGradient` |
-| [`GroupLasso`](nemos.regularizer.GroupLasso) | $\ell_2$ norm of each group of coefficients | {nemos-examples}`group sparsity <regularizer=GroupLasso>` | `ProximalGradient` |
+| [`Lasso`](nemos.regularizer.Lasso) | $\ell_1$ norm | {nemos-examples}`sparsity <regularizer=Lasso>` | `ProximalLBFGS` |
+| [`ElasticNet`](nemos.regularizer.ElasticNet) | weighted sum of the two | {nemos-examples}`shrinkage and sparsity <regularizer=ElasticNet>` | `ProximalLBFGS` |
+| [`GroupLasso`](nemos.regularizer.GroupLasso) | $\ell_2$ norm of each group of coefficients | {nemos-examples}`group sparsity <regularizer=GroupLasso>` | `ProximalLBFGS` |
 
 (regularizers-usage)=
 ## Usage
