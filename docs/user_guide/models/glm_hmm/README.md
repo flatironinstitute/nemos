@@ -375,19 +375,35 @@ Missing values, pynapple inputs and sessions follow the same rules as in `smooth
 
 ### Score
 
-[`score`](nemos.glm_hmm.GLMHMM.score) returns the log-likelihood of the observations under the fitted model, summed over the samples. The hidden states are not observed, so every possible sequence of states contributes according to its probability. This is the marginal log-likelihood.
+[`score`](nemos.glm_hmm.GLMHMM.score) evaluates the model on data. By default, it returns the mean log-likelihood per sample. Each sample contributes the log-likelihood of its observation given the previous observations of the session. The hidden states are not observed, so every possible sequence of states contributes according to its probability.
 
 ```{code-cell} ipython3
 model.score(X, y)
 ```
 
-Unlike the [GLM score](glm-methods), the result is a sum and not a mean, and there is no pseudo-$R^2$ option. To compare datasets of different length, divide by the number of samples.
+Unlike the [GLM score](glm-methods), there is no pseudo-$R^2$ option.
+
+`aggregate_sample_scores` combines the per-sample terms into one value. The default is the mean. The function receives the array of per-sample terms. Thus, the identity function returns this array instead of a number.
 
 ```{code-cell} ipython3
-model.score(X, y) / len(y)
+model.score(X, y, aggregate_sample_scores=lambda x: x).shape
 ```
 
-The score does not include the regularization penalty or the Dirichlet prior. Missing values and sessions follow the same rules as in `smooth_proba`.
+The sum gives the total log-likelihood of the data, also called the marginal log-likelihood.
+
+```{code-cell} ipython3
+import jax.numpy as jnp
+
+model.score(X, y, aggregate_sample_scores=jnp.sum)
+```
+
+Samples with missing values do not contribute to the score. Sessions follow the same rules as in `smooth_proba`.
+
+:::{admonition} Regularization, priors and model evaluation
+:class: dropdown
+
+The regularizer and the Dirichlet prior are part of the estimation: they determine which parameters the fit returns. The score evaluates these parameters on data, usually data that the fit did not use, and it contains the log-likelihood only. A penalty or prior term in the score would change with the regularizer strength and the prior, whatever the quality of the model.
+:::
 
 ### Simulate
 
