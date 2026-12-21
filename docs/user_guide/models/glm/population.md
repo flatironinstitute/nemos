@@ -51,12 +51,12 @@ warnings.filterwarnings(
 Fitting the population jointly is faster than fitting one neuron at a time in a loop. JAX vectorizes the fit across neurons and can run it on a GPU. The loop uses less memory.
 
 ```{image} ../../../assets/population_glm.svg
-:alt: PopulationGLM. X of shape (n_samples, n_features) times a weight matrix W with one column per neuron, through the inverse link f, gives an output Y of shape (n_samples, n_neurons).
+:alt: PopulationGLM. X of shape (n_samples, n_features) times a weight matrix W with one column per neuron, plus the intercept c, through the inverse link f, gives the mean μ of shape (n_samples, n_neurons). The output Y, of the same shape, is drawn from the observation model with mean μ.
 :class: only-light
 ```
 
 ```{image} ../../../assets/population_glm_dark.svg
-:alt: PopulationGLM. X of shape (n_samples, n_features) times a weight matrix W with one column per neuron, through the inverse link f, gives an output Y of shape (n_samples, n_neurons).
+:alt: PopulationGLM. X of shape (n_samples, n_features) times a weight matrix W with one column per neuron, plus the intercept c, through the inverse link f, gives the mean μ of shape (n_samples, n_neurons). The output Y, of the same shape, is drawn from the observation model with mean μ.
 :class: only-dark
 ```
 

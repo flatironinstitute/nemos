@@ -28,7 +28,6 @@
   <!-- draw from the observation model -->
   <rect x="307" y="99" width="14" height="14" rx="2.5" fill="#ffffff" stroke="#231f20" stroke-width="1.2"/>
   <circle cx="310.5" cy="102.5" r="1.4" fill="#231f20"/>
-  <circle cx="314" cy="106" r="1.4" fill="#231f20"/>
   <circle cx="317.5" cy="109.5" r="1.4" fill="#231f20"/>
   <line x1="290" y1="125" x2="340" y2="125" stroke="#231f20" stroke-width="1.5" marker-end="url(#arrow)"/>
   <!-- observations -->

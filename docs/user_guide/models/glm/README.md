@@ -20,24 +20,24 @@ A GLM predicts a response by passing a linear combination of the input features 
 A [`GLM`](glm-single-neuron) learns one weight vector `w` for one neuron. A [`PopulationGLM`](glm-population) learns a weight matrix `W` with one column per neuron. All the neurons share the same predictors `X`.
 
 ```{image} ../../../assets/glm_vs_population.svg
-:alt: GLM and PopulationGLM. A GLM maps X through a weight vector w to a single output y. A PopulationGLM maps the same X through a weight matrix W, one column per neuron, to an output Y with one column per neuron.
+:alt: GLM and PopulationGLM. A GLM maps X through a weight vector w and the inverse link f to the mean μ of a single output y, which is drawn from the observation model with that mean. A PopulationGLM maps the same X through a weight matrix W, one column per neuron, to a mean μ and an output Y with one column per neuron.
 :class: only-light
 ```
 
 ```{image} ../../../assets/glm_vs_population_dark.svg
-:alt: GLM and PopulationGLM. A GLM maps X through a weight vector w to a single output y. A PopulationGLM maps the same X through a weight matrix W, one column per neuron, to an output Y with one column per neuron.
+:alt: GLM and PopulationGLM. A GLM maps X through a weight vector w and the inverse link f to the mean μ of a single output y, which is drawn from the observation model with that mean. A PopulationGLM maps the same X through a weight matrix W, one column per neuron, to a mean μ and an output Y with one column per neuron.
 :class: only-dark
 ```
 
 A `GLM` predicts a count or a continuous value for each sample. A [`ClassifierGLM`](glm-classifier) predicts a discrete label for each sample. It learns one weight column per class. The softmax gives the probability of each class, and the predicted label is the most probable class.
 
 ```{image} ../../../assets/classifier_glm.svg
-:alt: ClassifierGLM. It maps X through a weight matrix W, one column per class, then a softmax gives the class probabilities P, and the argmax gives one label per sample.
+:alt: ClassifierGLM. It maps X through a weight matrix W, one column per class, then a softmax gives the class probabilities P, and each label is drawn from the categorical distribution with probabilities P.
 :class: only-light
 ```
 
 ```{image} ../../../assets/classifier_glm_dark.svg
-:alt: ClassifierGLM. It maps X through a weight matrix W, one column per class, then a softmax gives the class probabilities P, and the argmax gives one label per sample.
+:alt: ClassifierGLM. It maps X through a weight matrix W, one column per class, then a softmax gives the class probabilities P, and each label is drawn from the categorical distribution with probabilities P.
 :class: only-dark
 ```
 

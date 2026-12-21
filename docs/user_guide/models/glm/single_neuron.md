@@ -45,12 +45,12 @@ warnings.filterwarnings(
 This page gives an overview of the GLM features in NeMoS.
 
 ```{image} ../../../assets/glm.svg
-:alt: GLM. X of shape (n_samples, n_features) times a weight vector w, through the inverse link f, gives one output y of shape (n_samples,).
+:alt: GLM. X of shape (n_samples, n_features) times a weight vector w, plus the intercept c, through the inverse link f, gives the mean μ of shape (n_samples,). The output y, of the same shape, is drawn from the observation model with mean μ.
 :class: only-light
 ```
 
 ```{image} ../../../assets/glm_dark.svg
-:alt: GLM. X of shape (n_samples, n_features) times a weight vector w, through the inverse link f, gives one output y of shape (n_samples,).
+:alt: GLM. X of shape (n_samples, n_features) times a weight vector w, plus the intercept c, through the inverse link f, gives the mean μ of shape (n_samples,). The output y, of the same shape, is drawn from the observation model with mean μ.
 :class: only-dark
 ```
 

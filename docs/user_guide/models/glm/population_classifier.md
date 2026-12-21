@@ -16,12 +16,12 @@ kernelspec:
 [`ClassifierPopulationGLM`](nemos.glm.ClassifierPopulationGLM) predicts discrete labels for several outputs at once: one categorical variable for each neuron. It uses a softmax inverse link. It is to the [`ClassifierGLM`](nemos.glm.ClassifierGLM) what the [`PopulationGLM`](nemos.glm.PopulationGLM) is to the [`GLM`](nemos.glm.GLM). It is the same model, fit jointly over the neuron axis instead of in a loop. The difference is that axis: `classes`, the [class labels](classifier-labels) and the [identifiability of the parameters](classifier-identifiability) work as in the [classifier GLM](glm-classifier).
 
 ```{image} ../../../assets/population_classifier_glm.svg
-:alt: ClassifierPopulationGLM. X times a weight tensor W with one group of class columns per neuron, then a softmax gives the probabilities P of shape (n_samples, n_neurons, n_classes), and the argmax gives one label per sample and neuron.
+:alt: ClassifierPopulationGLM. X times a weight tensor W with one group of class columns per neuron, then a softmax gives the probabilities P of shape (n_samples, n_neurons, n_classes), and the label of each sample and neuron is drawn from the categorical distribution with those probabilities.
 :class: only-light
 ```
 
 ```{image} ../../../assets/population_classifier_glm_dark.svg
-:alt: ClassifierPopulationGLM. X times a weight tensor W with one group of class columns per neuron, then a softmax gives the probabilities P of shape (n_samples, n_neurons, n_classes), and the argmax gives one label per sample and neuron.
+:alt: ClassifierPopulationGLM. X times a weight tensor W with one group of class columns per neuron, then a softmax gives the probabilities P of shape (n_samples, n_neurons, n_classes), and the label of each sample and neuron is drawn from the categorical distribution with those probabilities.
 :class: only-dark
 ```
 
