@@ -718,19 +718,14 @@ class BaseHMM(
         """Compute the log-likelihood of the data given the model parameters."""
         pass
 
-    def _compute_loss(
+    def _log_normalizers(
         self,
         params: HMMModelParamsT,
         X: Union[DESIGN_INPUT_TYPE, ArrayLike],
         y: Union[NDArray, jnp.ndarray, nap.Tsd],
         session_starts: jnp.ndarray,
     ) -> jnp.ndarray:
-        """Negative marginal log-likelihood via the forward pass.
-
-        Implements the BaseRegressor ``_compute_loss`` contract for HMM-family
-        models: returns the unpenalized scalar loss given parameters and data.
-        ``score`` negates this to recover the log-likelihood.
-        """
+        """Per-sample log-normalizers of the forward pass, ``log p(y_t | y_{<t}, X)``."""
         # filter for non-nans, grab data if needed
         data, y, session_starts = self._preprocess_inputs(X, y, session_starts)
         # safe conversion to jax arrays of float
@@ -746,16 +741,37 @@ class BaseHMM(
             session_starts=session_starts,
             log_likelihood_func=self._log_likelihood,
         )
-        return -jnp.sum(log_norm)
+        return log_norm
+
+    def _compute_loss(
+        self,
+        params: HMMModelParamsT,
+        X: Union[DESIGN_INPUT_TYPE, ArrayLike],
+        y: Union[NDArray, jnp.ndarray, nap.Tsd],
+        session_starts: jnp.ndarray,
+    ) -> jnp.ndarray:
+        """Negative marginal log-likelihood via the forward pass.
+
+        Implements the BaseRegressor ``_compute_loss`` contract for HMM-family
+        models: returns the unpenalized scalar loss given parameters and data.
+        """
+        return -jnp.sum(self._log_normalizers(params, X, y, session_starts))
 
     def score(
         self,
         X: Union[DESIGN_INPUT_TYPE, ArrayLike],
         y: ArrayLike,
         session_starts: Optional[ArrayLike] = None,
+        aggregate_sample_scores: Callable = jnp.mean,
     ) -> jnp.ndarray:
         """
         Marginal log-likelihood of the data under the fitted HMM.
+
+        The marginal log-likelihood of a session is the sum over its samples of
+        ``log p(y_t | y_{<t}, X)``, the log-likelihood of each observation given
+        the past observations of the session, with the hidden states marginalized
+        out. ``aggregate_sample_scores`` combines these per-sample terms, over all
+        sessions, into the score.
 
         HMM-family models score only by log-likelihood. Variance-based or
         deviance-based pseudo-R² metrics are not implemented because they
@@ -776,16 +792,38 @@ class BaseHMM(
             - a pynapple.IntervalSet marking session epochs (requires either X or y to be a
             pynapple Tsd or TsdFrame to get timestamps)
             If None, creates a default array treating all data as one session.
+        aggregate_sample_scores :
+            Function that aggregates the per-sample log-likelihood terms. It receives
+            an array of shape ``(n_valid_samples,)``, where samples with missing
+            values are excluded. The default ``jnp.mean`` gives the mean
+            log-likelihood per sample; ``jnp.sum`` gives the marginal
+            log-likelihood of the data.
 
         Returns
         -------
         :
-            The marginal log-likelihood (summed over time).
+            The per-sample log-likelihood terms combined by
+            ``aggregate_sample_scores``.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import jax.numpy as jnp
+        >>> import nemos as nmo
+        >>> X, y = np.random.normal(size=(100, 2)), np.random.poisson(size=100)
+        >>> model = nmo.glm_hmm.GLMHMM(n_states=2, observation_model="Poisson")
+        >>> model = model.fit(X, y)
+        >>> # mean log-likelihood per sample
+        >>> mean_ll = model.score(X, y)
+        >>> # marginal log-likelihood of the data
+        >>> total_ll = model.score(X, y, aggregate_sample_scores=jnp.sum)
         """
         params, X, y, session_starts = self._validate_and_prepare_inputs(
             X, y, session_starts
         )
-        return -self._compute_loss(params, X, y, session_starts)
+        return aggregate_sample_scores(
+            self._log_normalizers(params, X, y, session_starts)
+        )
 
     @support_pynapple(conv_type="jax")
     def _smooth_proba(

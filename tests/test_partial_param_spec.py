@@ -137,7 +137,7 @@ REGULARIZERS = [
 
 
 def _set_regularizer(model, X, y, name):
-    """Install a ``REGULARIZERS`` entry with its default solver."""
+    """Install a ``REGULARIZERS`` entry with the cheapest solver that accepts it."""
     strength = {"UnRegularized": None, "ElasticNet": (0.1, 0.5)}.get(name, 0.1)
     regularizer = name
     if name.startswith("GroupLasso"):
@@ -154,7 +154,12 @@ def _set_regularizer(model, X, y, name):
             n_groups = jax.tree_util.tree_leaves(default_mask)[0].shape[0]
             strength = np.full(n_groups, 0.1)
     model.set_params(regularizer=regularizer, regularizer_strength=strength)
-    model.solver_name = model.regularizer.default_solver
+    # the test runs one eager step, where a second-order step costs ~100x a gradient step
+    model.solver_name = (
+        "GradientDescent"
+        if "GradientDescent" in model.regularizer.allowed_solvers
+        else "ProximalGradient"
+    )
 
 
 def _configure(model, X, y, coef_mode, intercept_pinned, fit_intercept):

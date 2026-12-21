@@ -500,6 +500,7 @@ def test_second_order_solvers_do_not_read_a_flat_optimum_as_a_failed_search(
 
 
 @pytest.mark.parametrize("solver_cls, regularizer_cls, strength", _STALL_CASES)
+@pytest.mark.solver_related
 @pytest.mark.requires_x64
 def test_second_order_solvers_converge_at_a_tolerance_below_the_search_noise_floor(
     solver_cls, regularizer_cls, strength
@@ -543,6 +544,7 @@ def _poisson(params, X, y):
 
 
 @pytest.mark.parametrize("solver_cls, regularizer_cls, strength", _STALL_CASES)
+@pytest.mark.solver_related
 @pytest.mark.requires_x64
 def test_second_order_end_to_end(solver_cls, regularizer_cls, strength):
     np.random.seed(0)
@@ -567,7 +569,10 @@ def test_second_order_end_to_end(solver_cls, regularizer_cls, strength):
     assert bool(final_state_jit.stats.reached_max_steps), (
         "the run must still be stepping"
     )
-    np.testing.assert_allclose(final_params_nojit, final_params_jit)
+    # jit reorders the arithmetic, so the two runs differ by rounding: at most 4.6e-10 in
+    # absolute value (proximal solvers, macOS CI), against steps of about 1e-2. A relative
+    # tolerance alone fails on the smallest nonzero coefficient.
+    np.testing.assert_allclose(final_params_nojit, final_params_jit, atol=1e-8)
     is_float = lambda x: hasattr(x, "dtype") and np.issubdtype(x.dtype, np.floating)
     state_float_array_jit, state_others_jit = eqx.partition(final_state_jit, is_float)
     state_float_array_nojit, state_others_nojit = eqx.partition(

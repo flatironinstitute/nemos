@@ -2605,7 +2605,8 @@ class TestInferenceMethods:
     """GLMHMM.smooth_proba/filter_proba/decode_state are thin overrides that add a
     GLM-HMM-specific docstring example and delegate to BaseHMM. These tests
     confirm the override wires X/y/session_starts/state_format through and that
-    the public surface returns the expected shapes."""
+    the public surface returns the expected shapes. The score tests cover the
+    aggregation of the per-sample terms in BaseHMM.score."""
 
     @pytest.fixture
     def fitted_model(self, glm_hmm_data, mock_glm_hmm_optimizer_run):
@@ -2738,6 +2739,42 @@ class TestInferenceMethods:
         X_tsd = nap.TsdFrame(t=np.arange(n, dtype=float), d=glm_hmm_data["X"])
         y_tsd = nap.Tsd(t=np.arange(n, dtype=float), d=glm_hmm_data["y"])
         assert isinstance(fitted_model.smooth_proba(X_tsd, y_tsd), nap.TsdFrame)
+
+    @pytest.mark.parametrize("n_nan", [0, 3])
+    def test_score_aggregates_per_sample_terms(
+        self, n_nan, fitted_model, glm_hmm_data, monkeypatch
+    ):
+        """score passes the per-sample terms of the valid samples to the aggregator and returns its output."""
+        computed = []
+        real = BaseHMM._log_normalizers
+
+        def spy(self_inner, *args):
+            out = real(self_inner, *args)
+            computed.append(out)
+            return out
+
+        monkeypatch.setattr(BaseHMM, "_log_normalizers", spy)
+        received = []
+
+        def aggregate(terms):
+            received.append(terms)
+            return "aggregated"
+
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        X[:n_nan] = np.nan
+        out = fitted_model.score(
+            X, glm_hmm_data["y"], aggregate_sample_scores=aggregate
+        )
+
+        assert out == "aggregated"
+        assert received[0].shape == (X.shape[0] - n_nan,)
+        np.testing.assert_array_equal(received[0], computed[0])
+
+    def test_score_default_aggregate_is_mean(self, fitted_model, glm_hmm_data):
+        """The default score is the mean of the per-sample terms."""
+        X, y = glm_hmm_data["X"], glm_hmm_data["y"]
+        terms = fitted_model.score(X, y, aggregate_sample_scores=lambda x: x)
+        np.testing.assert_allclose(fitted_model.score(X, y), jnp.mean(terms))
 
 
 def test_get_optimal_solver_params_config():
