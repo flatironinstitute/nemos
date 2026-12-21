@@ -1533,6 +1533,78 @@ class TestSimulate:
             f"The extra parameters used in simulations differ from the provided for observation model {obs_model}."
         )
 
+    @pytest.fixture
+    def fitted_model(self, glm_hmm_data, mock_glm_hmm_optimizer_run):
+        model = GLMHMM(n_states=glm_hmm_data["n_states"])
+        model.fit(
+            glm_hmm_data["X"],
+            glm_hmm_data["y"],
+            init_params=filter_params(glm_hmm_data["init_params"], model),
+        )
+        return model
+
+    @pytest.mark.parametrize("state_format", ["index", "one-hot"])
+    @pytest.mark.parametrize("n_start, n_end", [(0, 0), (3, 0), (0, 2), (3, 2)])
+    def test_simulate_nan_rows_at_session_edges(
+        self, state_format, n_start, n_end, fitted_model, glm_hmm_data
+    ):
+        """Samples with a NaN get NaN rows in every output; the other rows match a simulation without them."""
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        n = X.shape[0]
+        is_nan = np.zeros(n, dtype=bool)
+        is_nan[:n_start] = True
+        is_nan[n - n_end :] = True
+        X[is_nan] = np.nan
+
+        key = jax.random.key(0)
+        outputs = fitted_model.simulate(key, X, state_format=state_format)
+        outputs_valid = fitted_model.simulate(
+            key, X[~is_nan], state_format=state_format
+        )
+
+        for out, out_valid in zip(outputs, outputs_valid):
+            out = np.asarray(out).reshape(n, -1)
+            assert np.all(np.isnan(out[is_nan]))
+            np.testing.assert_array_equal(
+                out[~is_nan], np.asarray(out_valid).reshape(n - is_nan.sum(), -1)
+            )
+
+    def test_simulate_one_hot_matches_index(self, fitted_model, glm_hmm_data):
+        """The one-hot states have a single 1 per row, at the index of the state."""
+        key = jax.random.key(0)
+        _, _, index = fitted_model.simulate(
+            key, glm_hmm_data["X"], state_format="index"
+        )
+        _, _, one_hot = fitted_model.simulate(
+            key, glm_hmm_data["X"], state_format="one-hot"
+        )
+        one_hot = np.asarray(one_hot)
+        np.testing.assert_array_equal(one_hot.sum(axis=1), 1)
+        np.testing.assert_array_equal(one_hot.argmax(axis=1), np.asarray(index))
+
+    @pytest.mark.parametrize(
+        "state_format, states_type",
+        [("index", nap.Tsd), ("one-hot", nap.TsdFrame)],
+    )
+    @pytest.mark.parametrize("n_nan", [0, 3])
+    def test_simulate_pynapple_input_returns_pynapple(
+        self, state_format, states_type, n_nan, fitted_model, glm_hmm_data
+    ):
+        """A pynapple input gives pynapple outputs on the time axis of the input."""
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        X[:n_nan] = np.nan
+        (X_tsd,) = to_pynapple(X)
+
+        activity, rates, states = fitted_model.simulate(
+            jax.random.key(0), X_tsd, state_format=state_format
+        )
+
+        assert isinstance(activity, nap.Tsd)
+        assert isinstance(rates, nap.Tsd)
+        assert isinstance(states, states_type)
+        for out in (activity, rates, states):
+            np.testing.assert_array_equal(out.t, X_tsd.t)
+
 
 # ---------------------------------------------------------------------------
 # TestLogLikelihood — _log_likelihood input shapes and cache behavior

@@ -56,7 +56,7 @@ from .validation import GLMHMMValidator
 
 
 @support_pynapple(conv_type="jax")
-def one_hot(x, n_states):
+def _one_hot(x, n_states):
     """Pynapple compatible 1-hot encoding with nan support."""
     is_nan = jnp.isnan(x)
     x = jax.nn.one_hot(x, n_states)
@@ -337,7 +337,7 @@ class GLMHMM(
 
     >>> states = model.decode_state(X, y, session_starts=is_new_mask)
     >>> states.shape
-    (200, 2)
+    (200,)
     >>> post = model.smooth_proba(X, y, session_starts=is_new_mask)
     >>> post.shape
     (200, 2)
@@ -1132,8 +1132,10 @@ class GLMHMM(
         state_format :
             Format for the returned states:
 
-            - ``"index"``: Integer array of shape ``(n_time_bins,)`` with state indices.
-            - ``"one-hot"``: Binary array of shape ``(n_time_bins, n_states)``.
+            - ``"index"`` (default): array of shape ``(n_time_bins,)`` with state
+              indices.
+            - ``"one-hot"``: array of shape ``(n_time_bins, n_states)`` with a
+              single 1 per row.
         session_starts :
             Optional session boundaries. Accepts:
 
@@ -1159,10 +1161,19 @@ class GLMHMM(
         simulated_states :
             Simulated hidden state trajectory. Shape depends on ``state_format``.
 
+        All outputs are float arrays with the length of ``feedforward_input``.
+        Samples with a NaN at the start or end of a session get a row of NaN
+        in every output. With a pynapple ``feedforward_input``, the outputs are
+        pynapple objects: ``Tsd``, or ``TsdFrame`` for 2-D outputs such as the
+        one-hot states.
+
         Raises
         ------
         ValueError
             If the model has not been fit.
+        ValueError
+            If ``feedforward_input`` contains NaN values in the interior of a
+            session.
 
         Examples
         --------
@@ -1200,7 +1211,7 @@ class GLMHMM(
 
         # format state output
         if state_format == "one-hot":
-            simulated_states = one_hot(simulated_states, self._n_states)
+            simulated_states = _one_hot(simulated_states, self._n_states)
 
         return simulated_activity, firing_rates, simulated_states
 
@@ -1444,10 +1455,10 @@ class GLMHMM(
         state_format :
             Format of the returned state sequence:
 
-            - ``"one-hot"`` (default): binary array of shape
-              ``(n_time_bins, n_states)`` with a single 1 per row.
-            - ``"index"``: integer array of shape ``(n_time_bins,)`` with
+            - ``"index"`` (default): array of shape ``(n_time_bins,)`` with
               values in ``[0, n_states - 1]``.
+            - ``"one-hot"``: array of shape ``(n_time_bins, n_states)`` with a
+              single 1 per row.
 
         Returns
         -------
@@ -1487,7 +1498,7 @@ class GLMHMM(
 
         Examples
         --------
-        Decode the most likely state sequence as integer indices:
+        Decode the most likely state sequence as state indices (default):
 
         >>> import numpy as np
         >>> import nemos as nmo
@@ -1497,13 +1508,13 @@ class GLMHMM(
         >>> model = nmo.glm_hmm.GLMHMM(n_states=3, observation_model="Poisson").fit(
         ...     X, y
         ... )
-        >>> states = model.decode_state(X, y, state_format="index")
+        >>> states = model.decode_state(X, y)
         >>> states.shape
         (100,)
 
-        One-hot output (default):
+        One-hot output:
 
-        >>> states_onehot = model.decode_state(X, y)
+        >>> states_onehot = model.decode_state(X, y, state_format="one-hot")
         >>> states_onehot.shape
         (100, 3)
         >>> bool(np.all(states_onehot.sum(axis=1) == 1))

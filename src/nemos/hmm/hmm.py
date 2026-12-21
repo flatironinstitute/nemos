@@ -1026,7 +1026,7 @@ class BaseHMM(
         X: Union[DESIGN_INPUT_TYPE, ArrayLike],
         y: ArrayLike,
         session_starts: Optional[ArrayLike] = None,
-        state_format: Literal["one-hot", "index"] = "one-hot",
+        state_format: Literal["one-hot", "index"] = "index",
     ) -> jnp.ndarray | nap.TsdFrame:
         """Compute the most likely hidden state sequence (Viterbi decoding).
 
@@ -1059,10 +1059,10 @@ class BaseHMM(
         state_format
             Format of the returned states:
 
-            - ``"one-hot"``: Binary matrix of shape ``(n_time_points, n_states)`` where
-              each row has a single 1 indicating the decoded state.
-            - ``"index"``: Integer array of shape ``(n_time_points,)`` with values
+            - ``"index"`` (default): array of shape ``(n_time_points,)`` with values
               in ``[0, n_states-1]`` indicating the decoded state.
+            - ``"one-hot"``: array of shape ``(n_time_points, n_states)`` where
+              each row has a single 1 indicating the decoded state.
 
         Returns
         -------
