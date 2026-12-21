@@ -412,8 +412,9 @@ class RegressorValidator(
                 raise ValueError(
                     f"X pytree contains arrays with different number of samples: {n_samples_x}."
                 )
-            if is_pynapple_tsd(X):
-                X = X.values
+            X = jax.tree_util.tree_map(
+                lambda x: x.values if is_pynapple_tsd(x) else x, X
+            )
             check_tree_leaves_dimensionality(
                 X,
                 expected_dim=self.X_dimensionality,

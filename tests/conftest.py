@@ -1911,7 +1911,8 @@ def instantiate_glm_func(
     )
     model.coef_ = np.random.randn(n_features)
     model.intercept_ = np.random.randn(1)
-    model.scale_ = 1.0
+    for key, param in model.observation_model.extra_params.items():
+        setattr(model, key + "_", jnp.full_like(model.intercept_, param.default))
     if simulate:
         counts, rates = model.simulate(jax.random.PRNGKey(1234), X)
     else:
@@ -1964,7 +1965,8 @@ def instantiate_population_glm_func(
     )
     model.coef_ = np.random.randn(n_features, n_neurons)
     model.intercept_ = np.random.randn(n_neurons)
-    model.scale_ = 1.0
+    for key, param in model.observation_model.extra_params.items():
+        setattr(model, key + "_", jnp.full_like(model.intercept_, param.default))
     if simulate:
         counts, rates = model.simulate(jax.random.PRNGKey(1234), X)
     else:
@@ -2086,7 +2088,8 @@ def run_simulation_glm_hmm(
 
     glm.coef_ = coef[..., initial_state].reshape(coef.shape[0], n_neurons)
     glm.intercept_ = intercept[..., initial_state].reshape((n_neurons,))
-    glm.scale_ = 1.0
+    for key, param in glm.observation_model.extra_params.items():
+        setattr(glm, key + "_", jnp.full_like(glm.intercept_, param.default))
 
     key = jax.random.PRNGKey(seed)
     counts[0], rates[0] = glm.simulate(key, design_matrix[:1])

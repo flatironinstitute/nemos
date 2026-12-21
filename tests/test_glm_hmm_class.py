@@ -85,6 +85,20 @@ def fit_attrs_extras():
     return expected_attr_extras
 
 
+def to_pynapple(*args):
+    new_args = []
+    flat, struct = jax.tree_util.tree_flatten(args)
+    for a in flat:
+        if a.ndim == 1:
+            cls = nap.Tsd
+        elif a.ndim == 2:
+            cls = nap.TsdFrame
+        else:
+            cls = nap.TsdTensor
+        new_args.append(cls(np.arange(len(a)), a))
+    return jax.tree_util.tree_unflatten(struct, new_args)
+
+
 @pytest.mark.parametrize(
     "instantiate_base_regressor_subclass", INSTANTIATE_MODEL_ONLY, indirect=True
 )
@@ -330,6 +344,36 @@ def glm_hmm_data():
     session_starts = jnp.zeros(n, dtype=bool).at[0].set(True)
     y[rng.choice(n, n // 3, replace=False)] = 1.0
     coef = jnp.zeros((k, s))
+    intercept = jnp.zeros((s,))
+    scale = jnp.ones((s,))
+    init_prob = jnp.ones(s) / s
+    trans_prob = jnp.ones((s, s)) / s
+    return dict(
+        X=X,
+        y=y,
+        session_starts=session_starts,
+        init_params=dict(
+            coef=coef,
+            intercept=intercept,
+            scale=scale,
+            initial_prob=init_prob,
+            transition_prob=trans_prob,
+            dispersion=scale,
+        ),
+        n_states=s,
+    )
+
+
+@pytest.fixture
+def glm_hmm_data_pytree():
+    """Minimal X, y and valid init_params for GLMHMM with n_states=3, n_features=2."""
+    rng = np.random.default_rng(0)
+    n, k0, k1, s = 100, 1, 2, 2
+    X = {"a": np.ones((n, k0)), "b": np.ones((n, k1))}
+    y = np.zeros(n)
+    session_starts = jnp.zeros(n, dtype=bool).at[0].set(True)
+    y[rng.choice(n, n // 3, replace=False)] = 1.0
+    coef = {"a": np.ones((k0, s)), "b": np.ones((k1, s))}
     intercept = jnp.zeros((s,))
     scale = jnp.ones((s,))
     init_prob = jnp.ones(s) / s
@@ -719,7 +763,10 @@ class TestSolverConfiguration:
         ],
         ids=["non-separable-scale", "separable-scale"],
     )
-    def test_group_lasso_pytree_x_runs(self, obs_model, y_factory, monkeypatch):
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_group_lasso_pytree_x_runs_pytree(
+        self, obs_model, y_factory, monkeypatch, array_type
+    ):
         """GroupLasso with a dict pytree X auto-initializes a pytree mask from coef leaves.
 
         No explicit mask is provided. GroupLasso.initialize_mask receives the
@@ -731,6 +778,8 @@ class TestSolverConfiguration:
         rng = np.random.default_rng(0)
         X = {"p1": rng.standard_normal((n, 2)), "p2": rng.standard_normal((n, 3))}
         y = y_factory(n)
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
 
         captured = {}
         real_initialize_mask = nmo.regularizer.GroupLasso.initialize_mask
@@ -779,12 +828,18 @@ class TestSolverConfiguration:
         ],
         ids=["non-separable-scale", "separable-scale"],
     )
-    def test_group_lasso_pytree_x_update_runs(self, obs_model, y_factory, monkeypatch):
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_group_lasso_pytree_x_update_runs_pytree(
+        self, obs_model, y_factory, monkeypatch, array_type
+    ):
         """GroupLasso with a dict pytree X auto-initializes a pytree mask via update()."""
         n, s = 100, 2
         rng = np.random.default_rng(0)
         X = {"p1": rng.standard_normal((n, 2)), "p2": rng.standard_normal((n, 3))}
         y = y_factory(n)
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+
         session_starts = jnp.zeros(y.shape[0], dtype=bool).at[0].set(True)
 
         captured = {}
@@ -860,6 +915,28 @@ class TestFitDelegation:
             glm_hmm_data["X"],
             glm_hmm_data["y"],
             init_params=filter_params(glm_hmm_data["init_params"], model),
+        )
+
+        mock.assert_called_once()
+
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_fit_calls_validate_and_cast_session_starts_pytree(
+        self, glm_hmm_data_pytree, mock_glm_hmm_optimizer_run, monkeypatch, array_type
+    ):
+        n = jax.tree_util.tree_leaves(glm_hmm_data_pytree["X"])[0].shape[0]
+        X = glm_hmm_data_pytree["X"]
+        y = glm_hmm_data_pytree["y"]
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+        default_session_starts = jnp.zeros(n, dtype=bool).at[0].set(True)
+        mock = MagicMock(return_value=default_session_starts)
+        monkeypatch.setattr(GLMHMMValidator, "validate_and_cast_session_starts", mock)
+
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        model.fit(
+            X,
+            y,
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
         )
 
         mock.assert_called_once()
@@ -1079,6 +1156,16 @@ class TestValidationSequence:
         )
         return model
 
+    @pytest.fixture
+    def fitted_model_pytree(self, glm_hmm_data_pytree, mock_glm_hmm_optimizer_run):
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        model.fit(
+            glm_hmm_data_pytree["X"],
+            glm_hmm_data_pytree["y"],
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
+        )
+        return model
+
     def test_fit(self, glm_hmm_data, mock_glm_hmm_optimizer_run, monkeypatch):
         order = _spy_call_order(monkeypatch, GLMHMMValidator, *VALIDATION_SEQUENCE)
 
@@ -1124,6 +1211,26 @@ class TestValidationSequence:
 
         assert order == VALIDATION_SEQUENCE
 
+    @pytest.mark.parametrize(
+        "method_name", ["score", "smooth_proba", "filter_proba", "decode_state"]
+    )
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_inference_methods_pytree(
+        self,
+        method_name,
+        fitted_model_pytree,
+        glm_hmm_data_pytree,
+        monkeypatch,
+        array_type,
+    ):
+        order = _spy_call_order(monkeypatch, GLMHMMValidator, *VALIDATION_SEQUENCE)
+        X, y = glm_hmm_data_pytree["X"], glm_hmm_data_pytree["y"]
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+        getattr(fitted_model_pytree, method_name)(X, y)
+
+        assert order == VALIDATION_SEQUENCE
+
     def test_simulate(
         self, fitted_model, glm_hmm_data, stub_glmhmm_simulate, monkeypatch
     ):
@@ -1154,6 +1261,25 @@ class TestEstimateResidDegreesOfFreedom:
             TypeError, match="`n_samples` must either `None` or of type `int`"
         ):
             model._estimate_resid_degrees_of_freedom(glm_hmm_data["X"], n_samples="bad")
+
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_non_int_n_samples_raises_pytree(
+        self, glm_hmm_data_pytree, array_type, mock_glm_hmm_optimizer_run
+    ):
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        X = glm_hmm_data_pytree["X"]
+        y = glm_hmm_data_pytree["y"]
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+        model.fit(
+            X,
+            y,
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
+        )
+        with pytest.raises(
+            TypeError, match="`n_samples` must either `None` or of type `int`"
+        ):
+            model._estimate_resid_degrees_of_freedom(X, n_samples="bad")
 
     def test_lasso_dof_uses_nonzero_coef(
         self, glm_hmm_data, mock_glm_hmm_optimizer_run
@@ -1276,6 +1402,26 @@ class TestSimulate:
             init_params=filter_params(glm_hmm_data["init_params"], model),
         )
         X = glm_hmm_data["X"]
+        key = jax.random.key(42)
+        act1, rate1, state1 = model.simulate(key, X)
+        act2, rate2, state2 = model.simulate(key, X)
+        assert jnp.array_equal(state1, state2)
+        assert jnp.array_equal(rate1, rate2)
+        assert jnp.array_equal(act1, act2)
+
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_simulate_pytree(self, glm_hmm_data_pytree, array_type):
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        X = glm_hmm_data_pytree["X"]
+        y = glm_hmm_data_pytree["y"]
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+        model.fit(
+            X,
+            y,
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
+        )
+
         key = jax.random.key(42)
         act1, rate1, state1 = model.simulate(key, X)
         act2, rate2, state2 = model.simulate(key, X)
@@ -1723,6 +1869,25 @@ class TestDirichletPriorRouting:
         np.testing.assert_array_equal(
             kwargs["dirichlet_transition_proba"], self.ALPHAS_TRANS
         )
+
+    def test_fit_arg_type_to_em_hmm_nap_pytree(self, glm_hmm_data_pytree, monkeypatch):
+        """fit() reaches em_hmm with the priors as stored on the model."""
+        from nemos.glm_hmm import glm_hmm as glm_hmm_module
+
+        calls = _spy_calls(monkeypatch, glm_hmm_module, "em_hmm")
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        model.fit(
+            jax.tree_util.tree_map(
+                lambda x: nap.TsdFrame(np.arange(len(x)), x), glm_hmm_data_pytree["X"]
+            ),
+            glm_hmm_data_pytree["y"],
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
+        )
+
+        assert len(calls) == 1
+        args, kwargs = calls[0]
+        Xinp = kwargs["X"]
+        assert all(isinstance(x, jnp.ndarray) for x in jax.tree_util.tree_leaves(Xinp))
 
     def test_update_forwards_priors_to_em_step(self, glm_hmm_data, monkeypatch):
         """A manual EM iteration reaches em_step with the same priors as fit()."""
@@ -2380,12 +2545,37 @@ class TestInferenceMethods:
         )
         return model
 
+    @pytest.fixture
+    def fitted_model_pytree(self, glm_hmm_data_pytree, mock_glm_hmm_optimizer_run):
+        model = GLMHMM(n_states=glm_hmm_data_pytree["n_states"])
+        model.fit(
+            glm_hmm_data_pytree["X"],
+            glm_hmm_data_pytree["y"],
+            init_params=filter_params(glm_hmm_data_pytree["init_params"], model),
+        )
+        return model
+
     @pytest.mark.parametrize("method_name", ["smooth_proba", "filter_proba"])
     def test_returns_normalized_posteriors(
         self, method_name, fitted_model, glm_hmm_data
     ):
         out = getattr(fitted_model, method_name)(glm_hmm_data["X"], glm_hmm_data["y"])
         n, n_states = glm_hmm_data["X"].shape[0], glm_hmm_data["n_states"]
+        assert out.shape == (n, n_states)
+        assert jnp.allclose(jnp.asarray(out).sum(axis=1), 1.0)
+
+    @pytest.mark.parametrize("method_name", ["smooth_proba", "filter_proba"])
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_returns_normalized_posteriors_pytree(
+        self, method_name, fitted_model_pytree, glm_hmm_data_pytree, array_type
+    ):
+        X, y = (
+            to_pynapple(glm_hmm_data_pytree["X"], glm_hmm_data_pytree["y"])
+            if array_type == "pynapple"
+            else (glm_hmm_data_pytree["X"], glm_hmm_data_pytree["y"])
+        )
+        out = getattr(fitted_model_pytree, method_name)(X, y)
+        n, n_states = y.shape[0], glm_hmm_data_pytree["n_states"]
         assert out.shape == (n, n_states)
         assert jnp.allclose(jnp.asarray(out).sum(axis=1), 1.0)
 
@@ -2403,6 +2593,31 @@ class TestInferenceMethods:
             glm_hmm_data["X"], glm_hmm_data["y"], state_format=state_format
         )
         n, n_states = glm_hmm_data["X"].shape[0], glm_hmm_data["n_states"]
+        assert out.shape == expected_shape(n, n_states)
+        if state_format == "one-hot":
+            assert jnp.all(jnp.asarray(out).sum(axis=1) == 1)
+
+    @pytest.mark.parametrize(
+        "state_format, expected_shape",
+        [
+            ("one-hot", lambda n, s: (n, s)),
+            ("index", lambda n, s: (n,)),
+        ],
+    )
+    @pytest.mark.parametrize("array_type", ["numpy", "pynapple"])
+    def test_decode_state_output_shape_pytree(
+        self,
+        state_format,
+        expected_shape,
+        fitted_model_pytree,
+        glm_hmm_data_pytree,
+        array_type,
+    ):
+        X, y = glm_hmm_data_pytree["X"], glm_hmm_data_pytree["y"]
+        if array_type == "pynapple":
+            X, y = to_pynapple(X, y)
+        out = fitted_model_pytree.decode_state(X, y, state_format=state_format)
+        n, n_states = y.shape[0], glm_hmm_data_pytree["n_states"]
         assert out.shape == expected_shape(n, n_states)
         if state_format == "one-hot":
             assert jnp.all(jnp.asarray(out).sum(axis=1) == 1)
