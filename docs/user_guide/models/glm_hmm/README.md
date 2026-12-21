@@ -375,6 +375,20 @@ Missing values, pynapple inputs and sessions follow the same rules as in `smooth
 
 ### Score
 
+[`score`](nemos.glm_hmm.GLMHMM.score) returns the log-likelihood of the observations under the fitted model, summed over the samples. The hidden states are not observed, so every possible sequence of states contributes according to its probability. This is the marginal log-likelihood.
+
+```{code-cell} ipython3
+model.score(X, y)
+```
+
+Unlike the [GLM score](glm-methods), the result is a sum and not a mean, and there is no pseudo-$R^2$ option. To compare datasets of different length, divide by the number of samples.
+
+```{code-cell} ipython3
+model.score(X, y) / len(y)
+```
+
+The score does not include the regularization penalty or the Dirichlet prior. Missing values and sessions follow the same rules as in `smooth_proba`.
+
 ### Simulate
 
 ### Update
