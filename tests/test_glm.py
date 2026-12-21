@@ -1196,12 +1196,10 @@ class TestGLM:
         Test saving and loading a model with various observation models and regularizers.
         Ensure all parameters are preserved.
         """
-        if (
-            regularizer == "Lasso"
-            or regularizer == "GroupLasso"
-            or regularizer == "ElasticNet"
-            and solver_name not in ["ProximalGradient", "ProxSVRG"]
-        ):
+        if regularizer in ("Lasso", "GroupLasso", "ElasticNet") and solver_name not in [
+            "ProximalGradient",
+            "ProxSVRG",
+        ]:
             pytest.skip(
                 f"Skipping {solver_name} for Lasso type regularizer; not an approximate solver."
             )
