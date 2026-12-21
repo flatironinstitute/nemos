@@ -338,6 +338,17 @@ proba_sessions = model_bool.smooth_proba(X, y, session_starts=starts_bool)
 (glm-hmm-filter-proba)=
 ### Filter proba
 
+[`filter_proba`](nemos.glm_hmm.GLMHMM.filter_proba) returns the probability of each hidden state at each sample, given the observations up to and including that sample. Future observations are not considered. Use it when the estimate at a sample must not depend on later observations, as in a closed-loop experiment.
+
+```{code-cell} ipython3
+proba_filter = model.filter_proba(X, y)
+
+# the last sample has no future observations, the two methods agree
+np.allclose(proba_filter[-1], proba[-1])
+```
+
+The output has the same format as the output of `smooth_proba`, and the same rules apply to missing values, pynapple inputs and sessions.
+
 ### Decode state
 
 ### Score
