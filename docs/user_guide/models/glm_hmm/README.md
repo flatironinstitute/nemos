@@ -407,6 +407,23 @@ A score evaluates how well a model fits the data. The objective of the fit combi
 
 ### Simulate
 
+[`simulate`](nemos.glm_hmm.GLMHMM.simulate) draws a sequence of hidden states from the Markov chain, with the probabilities `initial_prob_` and `transition_prob_`. At each sample, it then draws the observation from the observation model, with the mean given by the GLM of the active state. It returns the observations, the means and the states. The simulation needs the predictors only.
+
+```{code-cell} ipython3
+import jax
+
+y_sim, mean_sim, states_sim = model.simulate(jax.random.key(0), X)
+
+print(f"observations: {y_sim[:10]}")
+print(f"states:       {states_sim[:10]}")
+```
+
+By default, the states are indices. With `state_format="one-hot"`, each sample gets a one-hot row, as in `decode_state`.
+
+The random key makes the draw reproducible: the same key and the same predictors give the same states and observations.
+
+The Markov chain restarts at each session start. The session boundaries follow the same rules as in `fit`. Samples with a missing value are dropped, so the outputs can be shorter than the input.
+
 ### Update
 
 ## References
