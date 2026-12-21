@@ -241,9 +241,9 @@ model_softplus.inverse_link_function = "softplus"
 print(f"coef_: {model_softplus.coef_}")
 ```
 
-#### NaN treatment
+#### Missing values treatment
 
-The fit ignores samples with a NaN in `X` or `y`. Examples of such samples are bins without a measurement, and the edges that a convolution leaves undefined. You do not need to remove these samples by hand.
+The fit ignores missing values (samples with a NaN in `X` or `y`). Examples of such samples are bins without a measurement, and the edges that a convolution leaves undefined. You do not need to remove these samples by hand.
 
 ```{code-cell} ipython3
 X_nan = np.asarray(X).copy()
