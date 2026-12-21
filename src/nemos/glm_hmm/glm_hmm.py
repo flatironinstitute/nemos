@@ -27,6 +27,7 @@ from ..observation_models import Observations
 from ..pytrees import FeaturePytree
 from ..regularizer import GroupLasso, Lasso, Regularizer, Ridge
 from ..tree_utils import pytree_map_and_reduce
+from ..type_casting import support_pynapple
 from ..typing import (
     DESIGN_INPUT_TYPE,
     ModelParamsT,
@@ -52,6 +53,14 @@ from .initialize_parameters import (
 from .params import GLMHMMParams, GLMHMMUserParams
 from .utils import compute_rate_per_state
 from .validation import GLMHMMValidator
+
+
+@support_pynapple(conv_type="jax")
+def one_hot(x, n_states):
+    """Pynapple compatible 1-hot encoding with nan support."""
+    is_nan = jnp.isnan(x)
+    x = jax.nn.one_hot(x, n_states)
+    return jnp.where(is_nan[..., None], jnp.nan, x)
 
 
 class GLMHMM(
@@ -995,6 +1004,7 @@ class GLMHMM(
             rank = jnp.linalg.matrix_rank(X)
             return (n_samples - rank - dof_intercept_and_hmm) * jnp.ones(n_neurons)
 
+    @support_pynapple(conv_type="jax")
     def _simulate(
         self,
         random_key: jax.Array,
@@ -1024,6 +1034,12 @@ class GLMHMM(
         simulated_states :
             State indices at each time point.
         """
+        valid = tree_utils.get_valid_multitree(X)
+        X, _, session_starts = self._preprocess_inputs(X, None, session_starts)
+
+        # make sure session_starts starts with a 1
+        session_starts = session_starts.at[0].set(True)
+
         # unpack log probabilities directly (avoid exp then log in categorical)
         log_initial_prob = params.hmm_params.log_initial_prob
         log_transition_prob = params.hmm_params.log_transition_prob
@@ -1075,6 +1091,21 @@ class GLMHMM(
             simulate_step, init_carry, (all_rates, session_starts, state_keys, obs_keys)
         )
 
+        simulated_activity = (
+            jnp.full((valid.shape[0], *simulated_activity.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(simulated_activity)
+        )
+        firing_rates = (
+            jnp.full((valid.shape[0], *firing_rates.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(firing_rates)
+        )
+        simulated_states = (
+            jnp.full((valid.shape[0], *simulated_states.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(simulated_states)
+        )
         return simulated_activity, firing_rates, simulated_states
 
     def simulate(
@@ -1162,21 +1193,14 @@ class GLMHMM(
             self._validate_and_prepare_inputs(feedforward_input, None, session_starts)
         )
 
-        # preprocess inputs (drop nans, extract data)
-        data, _, session_starts = self._preprocess_inputs(
-            feedforward_input, None, session_starts
-        )
-
         # run simulation
         simulated_activity, firing_rates, simulated_states = self._simulate(
-            random_key, params, data, session_starts
+            random_key, params, feedforward_input, session_starts
         )
 
         # format state output
         if state_format == "one-hot":
-            simulated_states = jax.nn.one_hot(
-                simulated_states, self._n_states, dtype=jnp.int32
-            )
+            simulated_states = one_hot(simulated_states, self._n_states)
 
         return simulated_activity, firing_rates, simulated_states
 
@@ -1382,7 +1406,7 @@ class GLMHMM(
         X: Union[DESIGN_INPUT_TYPE, ArrayLike],
         y: ArrayLike,
         session_starts: Optional[ArrayLike] = None,
-        state_format: Literal["one-hot", "index"] = "one-hot",
+        state_format: Literal["one-hot", "index"] = "index",
     ) -> jnp.ndarray | nap.TsdFrame:
         """Compute the most likely hidden state sequence (Viterbi decoding).
 
