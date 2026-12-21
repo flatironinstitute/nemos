@@ -312,7 +312,7 @@ model.score(X, y, aggregate_sample_scores=jnp.sum)
 :::{admonition} Regularization and model evaluation
 :class: dropdown
 
-The regularizer is part of the estimation: it determines which parameters the fit returns. The score evaluates these parameters on data, usually data that the fit did not use, and it contains the log-likelihood only. A penalty term in the score would change with the regularizer strength, whatever the quality of the model.
+A score evaluates how well a model fits the data. The objective of a regularized fit combines two terms: how well the model fits the data, and how well the parameters match the prior assumption that the regularizer encodes. For example, Ridge assumes that the coefficients have a small magnitude. The regularizer strength sets the weight of the second term relative to the first. When one assesses the quality of a model, how well it matches a prior assumption is not relevant. Thus, the score contains the log-likelihood only.
 :::
 
 ### Simulate

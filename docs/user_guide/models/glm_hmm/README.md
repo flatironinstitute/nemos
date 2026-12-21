@@ -402,7 +402,7 @@ Samples with missing values do not contribute to the score. Sessions follow the 
 :::{admonition} Regularization, priors and model evaluation
 :class: dropdown
 
-The regularizer and the Dirichlet prior are part of the estimation: they determine which parameters the fit returns. The score evaluates these parameters on data, usually data that the fit did not use, and it contains the log-likelihood only. A penalty or prior term in the score would change with the regularizer strength and the prior, whatever the quality of the model.
+A score evaluates how well a model fits the data. The objective of the fit combines two terms: how well the model fits the data, and how well the parameters match the prior assumptions that the regularizer and the Dirichlet prior encode. For example, Ridge assumes that the coefficients have a small magnitude. The regularizer strength and the Dirichlet parameters set the weight of the second term relative to the first. When one assesses the quality of a model, how well it matches a prior assumption is not relevant. Thus, the score contains the log-likelihood only.
 :::
 
 ### Simulate
