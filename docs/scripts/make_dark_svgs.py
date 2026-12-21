@@ -26,6 +26,7 @@ ASSETS = pathlib.Path(__file__).resolve().parent.parent / "assets"
 
 DIAGRAMS = (
     "glm_hmm_graphical_model.svg",
+    "glm_hmm.svg",
     "lnp_model_colscheme.svg",
     "glm_vs_population.svg",
     "classifier_glm.svg",

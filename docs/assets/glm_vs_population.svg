@@ -21,7 +21,7 @@
   <text x="128" y="128" font-size="15" font-style="italic" text-anchor="middle" fill="#231f20">w</text>
 
   <!-- link -->
-  <text x="169" y="113" font-size="11" text-anchor="middle" fill="#666666">f( · + c)</text>
+  <text x="169" y="113" font-size="11" text-anchor="middle" fill="#666666"><tspan font-style="italic">f</tspan>( · + <tspan font-style="italic">c</tspan>)</text>
   <line x1="148" y1="125" x2="190" y2="125" stroke="#231f20" stroke-width="1.5" marker-end="url(#arrow)"/>
 
   <!-- y -->
@@ -51,7 +51,7 @@
   <text x="474" y="128" font-size="15" font-style="italic" text-anchor="middle" fill="#231f20">W</text>
 
   <!-- link -->
-  <text x="529" y="113" font-size="11" text-anchor="middle" fill="#666666">f( · + c)</text>
+  <text x="529" y="113" font-size="11" text-anchor="middle" fill="#666666"><tspan font-style="italic">f</tspan>( · + <tspan font-style="italic">c</tspan>)</text>
   <line x1="508" y1="125" x2="550" y2="125" stroke="#231f20" stroke-width="1.5" marker-end="url(#arrow)"/>
 
   <!-- Y: one column per neuron -->

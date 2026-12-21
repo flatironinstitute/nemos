@@ -15,7 +15,15 @@ kernelspec:
 
 A GLM-HMM, also known as an input-output HMM (Bengio & Frasconi, 1995) [1], models a time series of observations as a GLM whose weights switch over time. Examples of such observations are behavioral choices (Ashwood et al., 2022) [2] and spike counts (Escola et al., 2011) [3]. A [hidden Markov model (HMM)](https://en.wikipedia.org/wiki/Hidden_Markov_model) governs the switches: at each time point, the hidden state selects which set of GLM weights is active, and the state evolves according to Markov dynamics.
 
-<!-- GLM-HMM scheme here, light/dark pair as in single_neuron.md -->
+```{image} ../../../assets/glm_hmm.svg
+:alt: GLM-HMM. The hidden state z_t evolves as a Markov chain with initial probabilities π and transition matrix A. At each time step, the state selects the weights w_{z_t}, one column of W, and the intercept c_{z_t}. The inverse link f of x_t · w_{z_t} + c_{z_t} gives the mean μ_t, and the observation y_t is drawn from the observation model with that mean.
+:class: only-light
+```
+
+```{image} ../../../assets/glm_hmm_dark.svg
+:alt: GLM-HMM. The hidden state z_t evolves as a Markov chain with initial probabilities π and transition matrix A. At each time step, the state selects the weights w_{z_t}, one column of W, and the intercept c_{z_t}. The inverse link f of x_t · w_{z_t} + c_{z_t} gives the mean μ_t, and the observation y_t is drawn from the observation model with that mean.
+:class: only-dark
+```
 
 The fit learns the GLM weights and the HMM probabilities with the [Expectation Maximization (EM) algorithm](https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm). EM alternates two steps: the E-step computes the posterior probability of each hidden state at each time point given all the observations, and the M-step maximizes the expected log-likelihood over the parameters.
 

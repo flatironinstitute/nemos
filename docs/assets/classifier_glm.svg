@@ -22,7 +22,7 @@
   <rect x="152" y="50" width="16" height="60" fill="#DCE6F3" stroke="#4C82C3" stroke-width="1.5"/>
   <text x="144" y="128" font-size="15" font-style="italic" text-anchor="middle" fill="#231f20">W</text>
 
-  <text x="211" y="113" font-size="11" text-anchor="middle" fill="#666666">softmax( · + c)</text>
+  <text x="211" y="113" font-size="11" text-anchor="middle" fill="#666666">softmax( · + <tspan font-style="italic">c</tspan>)</text>
   <line x1="178" y1="125" x2="244" y2="125" stroke="#231f20" stroke-width="1.5" marker-end="url(#arrow)"/>
 
   <!-- class probabilities -->

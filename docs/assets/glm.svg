@@ -13,7 +13,7 @@
   <rect x="120" y="50" width="16" height="60" fill="#FAE0C8" stroke="#E07B39" stroke-width="1.5"/>
   <text x="128" y="128" font-size="15" text-anchor="middle" fill="#231f20" font-style="italic">w</text>
   <!-- inverse link: linear term to mean -->
-  <text x="169.0" y="113" font-size="11" text-anchor="middle" fill="#666666">f( · + c)</text>
+  <text x="169.0" y="113" font-size="11" text-anchor="middle" fill="#666666"><tspan font-style="italic">f</tspan>( · + <tspan font-style="italic">c</tspan>)</text>
   <line x1="148" y1="125" x2="190" y2="125" stroke="#231f20" stroke-width="1.5" marker-end="url(#arrow)"/>
   <!-- mean -->
   <rect x="200" y="50" width="16" height="150" fill="#FAE0C8" stroke="#E07B39" stroke-width="1.5"/>
