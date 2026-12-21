@@ -310,6 +310,42 @@ X_nan[10] = np.nan
 nmo.glm_hmm.GLMHMM(3).fit(X_nan, y)
 ```
 
+### Smooth proba
+
+[`smooth_proba`](nemos.glm_hmm.GLMHMM.smooth_proba) returns the probability of each hidden state at each sample, given the observations of the session. All the observations are considered, past, present and future. To use only the observations up to the sample, see [Filter proba](glm-hmm-filter-proba).
+
+```{code-cell} ipython3
+proba = model.smooth_proba(X, y)
+
+print(f"shape: {proba.shape}")
+print(proba[:3])
+```
+
+The output has shape `(n_samples, n_states)`, and each row sums to 1. A sample with a missing value gets a row of NaN, so the output keeps the length of the input.
+
+With [pynapple](https://www.pynapple.org) inputs, the output is a `TsdFrame` with one column per state.
+
+```{code-cell} ipython3
+model_nap.smooth_proba(predictors, choices)
+```
+
+The Markov chain restarts at each session start, as in the fit. For array inputs, pass the `session_starts` used in the fit, otherwise the whole input is a single session.
+
+```{code-cell} ipython3
+proba_sessions = model_bool.smooth_proba(X, y, session_starts=starts_bool)
+```
+
+(glm-hmm-filter-proba)=
+### Filter proba
+
+### Decode state
+
+### Score
+
+### Simulate
+
+### Update
+
 ## References
 
 [1] Bengio, Y., & Frasconi, P. (1995). An input-output HMM architecture. In G. Tesauro, D. S. Touretzky, & T. K. Leen (Eds.), Advances in neural information processing systems (Vol. 7, pp. 427–434). MIT Press.
