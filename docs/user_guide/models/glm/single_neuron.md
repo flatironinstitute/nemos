@@ -69,7 +69,7 @@ import nemos as nmo
 nmo.glm.GLM()
 ```
 
-The arguments describe two things:
+The arguments specify:
 
 - The data: the observation model and the inverse link function.
 - The estimation of the parameters: the regularizer and the solver.

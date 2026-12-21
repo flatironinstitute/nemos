@@ -13,38 +13,41 @@ kernelspec:
 (glm-hmm-user-guide)=
 # Generalized Linear Model - Hidden Markov Model (GLM-HMM)
 
-## Overview
+A GLM-HMM, also known as an input-output HMM (Bengio & Frasconi, 1995) [1], models a time series of observations as a GLM whose weights switch over time. Examples of such observations are behavioral choices (Ashwood et al., 2022) [2] and spike counts (Escola et al., 2011) [3]. A [hidden Markov model (HMM)](https://en.wikipedia.org/wiki/Hidden_Markov_model) governs the switches: at each time point, the hidden state selects which set of GLM weights is active, and the state evolves according to Markov dynamics.
 
-GLM-HMMs, also known as input-output HMM models (Bengio & Frasconi, 1995) [1], is probabilistic model in which a time series of observables, such as behavioral responses (e.g. (Ashwood et al., 2022) [2]) or neural spike counts (Escola et al., 2011) [3], are modeled as a GLM whose weights switch according to an unobservable [hidden Markov model (HMM)](https://en.wikipedia.org/wiki/Hidden_Markov_model).
+<!-- GLM-HMM scheme here, light/dark pair as in single_neuron.md -->
 
-The HMM dynamics governs how the latent states evolve through time, while the hidden state determine which of set of weights of the GLM is active at a given time point.
+The fit learns the GLM weights and the HMM probabilities with the [Expectation Maximization (EM) algorithm](https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm). EM alternates two steps: the E-step computes the posterior probability of each hidden state at each time point given all the observations, and the M-step maximizes the expected log-likelihood over the parameters.
 
-The parameters of both the GLM and the GMM are learned via the [Expectation Maximization (EM) algorithm](https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm), an alternating procedure that switches between inferring the posterior probabilities of the latent states at each time point given all the observations (E-step) with the maximization of the expected log-likelihood of the model in terms of the parameters.
+```{contents}
+:local:
+:depth: 3
+```
 
-## Initializing a GLM object
+## Initializing a GLM-HMM object
 
-Every argument of [`GLMHMM`](nemos.glm.GLMHMM) has a default value, except for the number of hidden states. If no other argument is specified, the model is a [Bernoulli](nemos.observation_model.BernoulliObservations) GLM-HMM with a [Ridge](nemos.regularizer.Ridge) regularization.
+The number of hidden states is the only required argument of [`GLMHMM`](nemos.glm_hmm.GLMHMM). Without other arguments, the model is a [Bernoulli](nemos.observation_models.BernoulliObservations) GLM-HMM with [Ridge](nemos.regularizer.Ridge) regularization.
 
 ```{code-cell} ipython3
 import nemos as nmo
 
-n_states = 3
-nmo.glm_hmm.GLMHMM(n_states)
+nmo.glm_hmm.GLMHMM(n_states=3)
 ```
 
 The arguments specify:
 
 - The number of hidden states.
 - The data: the observation model and the inverse link function.
-- The estimation of the parameters: the regularizer for the GLM coefficients, the [Dirichlet prior](https://en.wikipedia.org/wiki/Dirichlet_distribution) for the HMM parameters, the solver, the e-step implementation.
+- The estimation of the parameters: the regularizer of the GLM coefficients, the [Dirichlet prior](https://en.wikipedia.org/wiki/Dirichlet_distribution) of the HMM probabilities, the solver, and the E-step implementation.
 
-[Model configurations](glm-model-configuration) explains each argument.
+[Model configurations](glm-model-configuration) explains the observation model, inverse link, regularizer and solver arguments.
 
 ```{code-cell} ipython3
 import numpy as np
 
 n_states = 4
-# Dirichelet's alpha parameters
+
+# Dirichlet concentration parameters
 alpha_init_proba = np.array([1, 2, 2, 1.4])
 alpha_trans_proba = np.ones((n_states, n_states))
 
@@ -52,42 +55,35 @@ model = nmo.glm_hmm.GLMHMM(
     n_states,
     observation_model="Gamma",
     regularizer="Lasso",
+    regularizer_strength=0.1,
     dirichlet_initial_proba=alpha_init_proba,
     dirichlet_transition_proba=alpha_trans_proba,
-    regularizer_strength=0.1,
     solver_name="ProximalNewton",
-    estep_type="associative", # faster on GPU, usually slower on CPU
+    estep_type="associative",  # faster on GPU, usually slower on CPU
 )
 model
 ```
 
-(glm-input-types)=
-
+(glm-hmm-input-types)=
 ## Inputs
 
 `y` is always an array. `X` can be an array, or a container of arrays with one group of predictors per leaf. JAX calls this container a [PyTree](https://docs.jax.dev/en/latest/pytrees.html) of arrays. The supported array formats are [numpy](https://numpy.org/), [jax](https://docs.jax.dev/), and [pynapple](https://www.pynapple.org) time series.
 
-In addition to `X` and `y`, users can specify a `session_starts` vector indicating when a new Markov chain starts. Each individual session is modelled as an independent draw of the same GLM-HMM model: it shares the parameters with the other sessions, but it is a new draw of the markov chain. This is useful to fit jointly behavior over multiple experimental sessions, or neural recordings over multiple trials.
-
 ### Arrays
 
-
 `X` has shape `(n_samples, n_features)` and `y` has shape `(n_samples,)`. Each of them can be a NumPy array, a JAX array, or a [pynapple](https://www.pynapple.org) time series.
-
 
 #### NumPy
 
 ```{code-cell} ipython3
 # X of shape (n_samples, n_features), y of shape (n_samples,)
 X, y = nmo.datasets.tuned_bernoulli(n_samples=500)  # JAX arrays
-
 X_np, y_np = np.asarray(X), np.asarray(y)
-
 
 model_np = nmo.glm_hmm.GLMHMM(3).fit(X_np, y_np)
 ```
 
-The fitted parameters and the output of `decode_state`, `filter_proba`, `decode_proba` and `simulate` are JAX arrays, also for a NumPy input.
+The fitted parameters and the outputs of `smooth_proba`, `filter_proba`, `decode_state` and `simulate` are JAX arrays, also for a NumPy input.
 
 ```{code-cell} ipython3
 type(model_np.decode_state(X_np, y_np))
@@ -95,92 +91,64 @@ type(model_np.decode_state(X_np, y_np))
 
 #### JAX
 
-
 `fit` gives the same parameters for JAX arrays and for NumPy arrays.
 
 ```{code-cell} ipython3
-import jax.numpy as jnp
-
 model_jax = nmo.glm_hmm.GLMHMM(3).fit(X, y)
-
-model_np = nmo.glm_hmm.GLMHMM(3).fit(X_np, y_np)
 
 np.allclose(model_jax.coef_, model_np.coef_)
 ```
 
 #### Pynapple
 
-
-`fit` also accepts [pynapple](https://www.pynapple.org) time series. A [pynapple](https://www.pynapple.org) object stores the timestamps with the values. It also stores a time support, which records the epochs of the session that the samples come from.
+`fit` also accepts [pynapple](https://www.pynapple.org) time series. A [pynapple](https://www.pynapple.org) object stores the timestamps with the values. It also stores a time support, which records the epochs of the session that the samples come from. The GLM-HMM starts a new Markov chain at the beginning of each epoch, see [Multiple sessions](glm-hmm-sessions).
 
 ```{code-cell} ipython3
 import pynapple as nap
 
-
 # suppress jax to numpy conversion warning
-
 nap.nap_config.suppress_conversion_warnings = True
 
-
 # 10 ms bins
-
 time = np.arange(X.shape[0]) / 100
 
-
 # two epochs of different duration, labeled by trial type
-
 epochs = nap.IntervalSet(
-
     start=[0.0, 3.0],
-
     end=[1.5, 5.],
-
     metadata={"contrast": ["high", "low"]},
-
 )
 
-
 predictors = nap.TsdFrame(t=time, d=np.asarray(X), time_support=epochs)
+choices = nap.Tsd(t=time, d=np.asarray(y), time_support=epochs)
 
-counts = nap.Tsd(t=time, d=np.asarray(y), time_support=epochs)
-
-
-model_nap = nmo.glm_hmm.GLMHMM(3).fit(predictors, counts)
-
+model_nap = nmo.glm_hmm.GLMHMM(3).fit(predictors, choices)
 model_nap
 ```
 
-If the input is a [pynapple](https://www.pynapple.org) object, [`predict`](nemos.glm.GLM.predict) and [`simulate`](nemos.glm.GLM.simulate) return a [pynapple](https://www.pynapple.org) object.
-
+If the input is a [pynapple](https://www.pynapple.org) object, [`smooth_proba`](nemos.glm_hmm.GLMHMM.smooth_proba), [`filter_proba`](nemos.glm_hmm.GLMHMM.filter_proba) and [`decode_state`](nemos.glm_hmm.GLMHMM.decode_state) return a [pynapple](https://www.pynapple.org) object.
 
 ### PyTrees
 
-
 `X` can also be a PyTree of arrays, with one leaf per group of predictors. All leaves must have the same number of samples. You do not need to concatenate the groups into a single design matrix. The coefficients have the same structure as `X`. Examples of PyTrees are dictionaries, lists, and your own classes registered as PyTree nodes.
-
 
 With a dictionary:
 
 ```{code-cell} ipython3
 X_dict = {"stimulus": X[:, :4], "history": X[:, 4:]}
 
-
 model_dict = nmo.glm_hmm.GLMHMM(3).fit(X_dict, y)
-
 
 model_dict.coef_
 ```
 
 JAX flattens a dictionary in sorted key order. Thus, `history` comes before `stimulus`, whatever the order of the keys in the dictionary.
 
-
 With a list:
 
 ```{code-cell} ipython3
 # swap array order to match dict print order
-
 model_list = nmo.glm_hmm.GLMHMM(3).fit([X[:, 4:], X[:, :4]], y)
-
 
 model_list.coef_
 ```
@@ -189,97 +157,83 @@ With your own class, registered as a PyTree node:
 
 ```{code-cell} ipython3
 import equinox as eqx
-
 from jax import Array
 
 
 class Input(eqx.Module):
-
     stimulus: Array
-
     history: Array
-
 
 
 model_eqx = nmo.glm_hmm.GLMHMM(3).fit(Input(X[:, :4], X[:, 4:]), y)
 
-
 model_eqx.coef_
 ```
 
-The leaves can be [pynapple](https://www.pynapple.org) objects. In this case, the predicted rate keeps the time axis.
+The leaves can be [pynapple](https://www.pynapple.org) objects. In this case, the state probabilities keep the time axis.
 
 ```{code-cell} ipython3
 X_nap_tree = [predictors[:, :4], predictors[:, 4:]]
 
+model_nap_tree = nmo.glm_hmm.GLMHMM(3).fit(X_nap_tree, choices)
 
-model_nap_tree = nmo.glm_hmm.GLMHMM(3).fit(X_nap_tree, counts)
-
-
-model_nap_tree.smooth_proba(X_nap_tree, counts)
+model_nap_tree.smooth_proba(X_nap_tree, choices)
 ```
 
-### Multiple Sessions
+(glm-hmm-sessions)=
+### Multiple sessions
 
-When modelling multiple sessions, for instance the behavior of a subject over the course of multiple days of experiment, you can specify the session boundaries. Each session is treated as an independent draw of the Markov chain sharing the parameters with the other sessions.
+A dataset can contain multiple sessions, for instance the behavior of a subject over several days, or the neural activity over several trials. The GLM-HMM models each session as an independent draw of the Markov chain. All sessions share the same parameters.
 
-Session boundaries can be specified
+By default, a single session is assumed. When this is not the case, session boundaries can be specified:
 
 - By providing the `session_starts` parameter to `fit`.
 - As the `time_support` of `X` or `y` when `session_starts` is not provided explicitly. If both arrays are pynapple the `time_support` must match.
 
-`session_starts` can be:
-- A boolean vector of shape `n_samples`, `True` when a new session start happen, `False` otherwise.
+`session_starts` can take three forms:
+
+1. A boolean vector of shape `(n_samples,)`, `True` at the first sample of each session:
 
 ```{code-cell} ipython3
+n_samples = len(y)
 
-n_sampels = len(y)
+# three sessions of equal length
+starts_bool = np.zeros(n_samples, dtype=bool)
+starts_bool[[n_samples // 3, 2 * n_samples // 3]] = True
 
-# define 3 sessions:
-# - (0, n_samples/3)
-# - (n_samples/3, 2/3 * n_samples)
-# - (2/3 * n_samples, n_sample)
-starts_bool = np.zeros(n_sampels, dtype=bool)
-starts_bool[[n_sampels // 3, 2 * n_sampels // 3]] = True
-
-# fit
 model_bool = nmo.glm_hmm.GLMHMM(3).fit(X, y, session_starts=starts_bool)
 ```
 
-- An integer vector of shape `n_sessions`, each value representing a session start index.
+2. An integer vector of shape `(n_sessions,)`, with the index of the first sample of each session:
 
 ```{code-cell} ipython3
+# three sessions of equal length
+starts_idx = np.array([n_samples // 3, 2 * n_samples // 3])
 
-# define 3 sessions:
-# - (0, n_samples/3)
-# - (n_samples/3, 2/3 * n_samples)
-# - (2/3 * n_samples, n_sample)
-starts_idx = np.array([n_sampels // 3, 2 * n_sampels // 3])
-
-# fit
-model_bool = nmo.glm_hmm.GLMHMM(3).fit(X, y, session_starts=starts_idx)
+model_idx = nmo.glm_hmm.GLMHMM(3).fit(X, y, session_starts=starts_idx)
 ```
 
-- A `pynapple.IntervalSet` object, which is an array of starts and ends in seconds marking disjoint epochs. An `IntervalSet` is only allowed when `X` or `y` is a pynapple time-series.
+3. A `pynapple.IntervalSet`, with the start and end in seconds of each session. This form requires `X` or `y` to be a [pynapple](https://www.pynapple.org) object, which supplies the timestamps.
 
 ```{code-cell} ipython3
-
 # session boundaries in seconds
-tend = counts.time_support.end[-1]
-boundaries = np.array([0, tend/3, 2*tend/3, tend])
+t_end = choices.time_support.end[-1]
+boundaries = np.array([0, t_end / 3, 2 * t_end / 3, t_end])
 
-# epochs must be non-overlapping, subtract a small dt to the ends
-ep = nap.IntervalSet(start=boundaries[:-1], end=boundaries[1:]-1e-6)
+# epochs must not overlap: shorten each end by a small dt
+sessions = nap.IntervalSet(start=boundaries[:-1], end=boundaries[1:] - 1e-6)
 
-# intersect with time support to make sure each ep is contiguous
-ep.intersect(counts.time_support)
-print(ep)
+# restrict the sessions to the recorded epochs
+sessions = sessions.intersect(choices.time_support)
+print(sessions)
 
-# fit
-model_nap = nmo.glm_hmm.GLMHMM(3).fit(predictors, counts, session_starts=ep)
+model_ep = nmo.glm_hmm.GLMHMM(3).fit(predictors, choices, session_starts=sessions)
 ```
 
+(glm-hmm-methods)=
 ## Methods
+
+### Fit
 
 [`fit`](nemos.glm_hmm.GLMHMM.fit) estimates the parameters and returns the model. You can call it directly on the constructor.
 
@@ -294,24 +248,22 @@ The fit stores the estimated quantities as attributes with a trailing underscore
 
 ```{code-cell} ipython3
 # GLM parameters
-print(f"coef_:       {model.coef_.shape}")
-print(f"intercept_:  {model.intercept_.shape}")
+print(f"coef_:            {model.coef_.shape}")
+print(f"intercept_:       {model.intercept_.shape}")
 
 # HMM parameters
-print(f"initial_prob_: {model.initial_prob_}")
+print(f"initial_prob_:    {model.initial_prob_}")
 print(f"transition_prob_: {model.transition_prob_}")
 
-# Other attributes
-print(f"dof_resid_:  {model.dof_resid_}")
-
+print(f"dof_resid_:       {model.dof_resid_}")
 ```
 
-- `coef_`: `(n_features, n_states)`, where `n_features` is the number of columns of the design matrix.
-- `intercept_`: `(n_states,)` the baseline, on the scale of the linear term.
-- `initial_prob_`: `(n_states,)` the initial probability of each state, sums to 1.
-- `transition_prob_`: `(n_states, n_states)` the transition probability. Entry `[i, j]` represents the probability of transitioning from state `i` to state `j`.
+- `coef_`: `(n_features, n_states)`, one weight per column of the design matrix and per state, on the scale of the linear term.
+- `intercept_`: `(n_states,)`, the baseline of each state, on the scale of the linear term.
+- `initial_prob_`: `(n_states,)`, the probability of each state at the start of a session. It sums to 1.
+- `transition_prob_`: `(n_states, n_states)`, the transition probabilities. Entry `[i, j]` is the probability of a transition from state `i` to state `j`. Each row sums to 1.
 - `dof_resid_`: the residual degrees of freedom.
-- `solver_state_`: the state of the EM at the end of the fit.
+- `solver_state_`: the state of the EM algorithm at the end of the fit.
 
 Observation models with an extra parameter add one attribute for it, see [Extra parameters of the distribution](glm-extra-params). Setting a different observation model or inverse link resets every fitted attribute to `None`.
 
@@ -325,32 +277,29 @@ print(f"coef_: {model_poisson.coef_}")
 
 #### Missing values treatment
 
-Missing values (samples with a NaN in `X` or `y`) are allowed at the start or end of a session.
-
+Missing values (samples with a NaN in `X` or `y`) are allowed at the start or the end of a session. The fit drops these samples.
 
 ```{code-cell} ipython3
 X_nan = np.asarray(X).copy()
 
-# invalid, missing value not at session start
+# valid: missing values at the start and at the end of the session
 X_nan[:10] = np.nan
 X_nan[-10:] = np.nan
 
 model_nan = nmo.glm_hmm.GLMHMM(3).fit(X_nan, y)
-
 ```
 
-Any missing value in the middle of a session will result in an error.
+A missing value inside a session raises an error. The fit cannot drop it: removing an interior sample joins its two neighbors by a single transition of the Markov chain, while two transitions separate them.
 
 ```{code-cell} ipython3
 :tags: [raises-exception]
 
 X_nan = np.asarray(X).copy()
 
-# invalid, missing value not at session start
+# invalid: missing value inside the session
 X_nan[10] = np.nan
 
 nmo.glm_hmm.GLMHMM(3).fit(X_nan, y)
-
 ```
 
 ## References
