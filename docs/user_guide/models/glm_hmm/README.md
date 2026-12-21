@@ -134,7 +134,7 @@ model_nap = nmo.glm_hmm.GLMHMM(3).fit(predictors, choices)
 model_nap
 ```
 
-If the input is a [pynapple](https://www.pynapple.org) object, [`smooth_proba`](nemos.glm_hmm.GLMHMM.smooth_proba), [`filter_proba`](nemos.glm_hmm.GLMHMM.filter_proba) and [`decode_state`](nemos.glm_hmm.GLMHMM.decode_state) return a [pynapple](https://www.pynapple.org) object.
+If the input is a [pynapple](https://www.pynapple.org) object, [`smooth_proba`](nemos.glm_hmm.GLMHMM.smooth_proba), [`filter_proba`](nemos.glm_hmm.GLMHMM.filter_proba), [`decode_state`](nemos.glm_hmm.GLMHMM.decode_state) and [`simulate`](nemos.glm_hmm.GLMHMM.simulate) return a [pynapple](https://www.pynapple.org) object.
 
 ### PyTrees
 
@@ -321,7 +321,7 @@ print(f"shape: {proba.shape}")
 print(proba[:3])
 ```
 
-The output has shape `(n_samples, n_states)`, and each row sums to 1. A sample with a missing value gets a row of NaN, so the output keeps the length of the input.
+The output has shape `(n_samples, n_states)`, and each row sums to 1. Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. A sample with a missing value gets a row of NaN, so the output keeps the length of the input.
 
 With [pynapple](https://www.pynapple.org) inputs, the output is a `TsdFrame` with one column per state.
 
@@ -347,7 +347,9 @@ proba_filter = model.filter_proba(X, y)
 np.allclose(proba_filter[-1], proba[-1])
 ```
 
-The output has the same format as the output of `smooth_proba`, and the same rules apply to missing values, pynapple inputs and sessions.
+The output has shape `(n_samples, n_states)`, and each row sums to 1. Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. A sample with a missing value gets a row of NaN, so the output keeps the length of the input. With pynapple inputs, the output is a `TsdFrame` with one column per state.
+
+The Markov chain restarts at each session start, as in the fit. For array inputs, pass the `session_starts` used in the fit, otherwise the whole input is a single session.
 
 ### Decode state
 
@@ -371,7 +373,9 @@ The most likely sequence can differ from the most probable state of each sample,
 int((states != proba.argmax(axis=1)).sum())
 ```
 
-Missing values, pynapple inputs and sessions follow the same rules as in `smooth_proba`. With pynapple inputs, the one-hot format returns a `TsdFrame`, and the index format a `Tsd`.
+Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. A sample with a missing value gets NaN, so the output keeps the length of the input. With pynapple inputs, the one-hot format returns a `TsdFrame`, and the index format a `Tsd`.
+
+The Markov chain restarts at each session start, as in the fit. For array inputs, pass the `session_starts` used in the fit, otherwise the whole input is a single session.
 
 ### Score
 
@@ -397,7 +401,9 @@ import jax.numpy as jnp
 model.score(X, y, aggregate_sample_scores=jnp.sum)
 ```
 
-Samples with missing values do not contribute to the score. Sessions follow the same rules as in `smooth_proba`.
+Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. Samples with missing values do not contribute to the score.
+
+The Markov chain restarts at each session start, as in the fit. For array inputs, pass the `session_starts` used in the fit, otherwise the whole input is a single session.
 
 :::{admonition} Regularization, priors and model evaluation
 :class: dropdown
@@ -414,15 +420,25 @@ import jax
 
 y_sim, mean_sim, states_sim = model.simulate(jax.random.key(0), X)
 
+print(f"shapes: {y_sim.shape}, {mean_sim.shape}, {states_sim.shape}")
 print(f"observations: {y_sim[:10]}")
 print(f"states:       {states_sim[:10]}")
 ```
 
-By default, the states are indices. With `state_format="one-hot"`, each sample gets a one-hot row, as in `decode_state`.
+By default, each sample gets the index of its state. With `state_format="one-hot"`, each sample gets a one-hot row with a 1 at its state.
 
 The random key makes the draw reproducible: the same key and the same predictors give the same states and observations.
 
-The Markov chain restarts at each session start. The session boundaries follow the same rules as in `fit`. Samples with a missing value are dropped, so the outputs can be shorter than the input.
+Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. A sample with a missing value gets NaN in every output, so the outputs keep the length of the input.
+
+The Markov chain restarts at each session start. For array inputs, pass `session_starts`, otherwise the whole input is a single session.
+
+With pynapple inputs, the outputs are pynapple objects: a `Tsd` for a one-dimensional output, and a `TsdFrame` for a two-dimensional output, such as the one-hot states.
+
+```{code-cell} ipython3
+y_nap, mean_nap, states_nap = model_nap.simulate(jax.random.key(0), predictors)
+states_nap
+```
 
 ### Update
 
