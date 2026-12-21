@@ -778,12 +778,12 @@ class TestGLMStochasticFit:
             ("NegativeBinomial", lambda y: y),
         ],
     )
-    def test_scale_finalized_for_constant_scale_family(
+    def test_no_scale_for_families_without_scale(
         self, simple_data, obs_name, y_transform
     ):
         """
-        After stochastic_fit with a constant-scale observation model, scale_
-        is set to 1 (the model's constant value) and dof_resid_ is left unset.
+        After stochastic_fit, observation models without a declared scale have no
+        scale_, and dof_resid_ is left unset.
         """
         X, y = simple_data
         y = y_transform(y)
@@ -796,8 +796,7 @@ class TestGLMStochasticFit:
         )
         model.stochastic_fit(loader, n_passes=1)
 
-        assert model.scale_ is not None
-        np.testing.assert_allclose(model.scale_, 1.0)
+        assert not hasattr(model, "scale_")
         # NOTE: residual dof estimation after stochastic_fit is not yet implemented
         assert model.dof_resid_ is None
 
@@ -862,7 +861,7 @@ class TestGLMStochasticFit:
         assert jnp.all(jnp.isfinite(model.predict(X)))
 
     def test_classifier_categorical_score_works_after_stochastic_fit(self):
-        """ClassifierGLM uses the categorical constant-scale path after stochastic_fit."""
+        """ClassifierGLM can be scored after stochastic_fit."""
         np.random.seed(123)
         X = np.random.randn(200, 5)
         y = np.random.randint(0, 3, size=200)
@@ -876,8 +875,7 @@ class TestGLMStochasticFit:
         model.set_classes(np.arange(model.n_classes))
         model.stochastic_fit(loader, n_passes=1)
 
-        assert model.scale_ is not None
-        np.testing.assert_allclose(model.scale_, 1.0)
+        assert not hasattr(model, "scale_")
         assert model.dof_resid_ is None
 
         score = model.score(X, y)
@@ -924,7 +922,8 @@ class TestGLMStochasticFit:
         model.save_params(save_path)
         loaded_model = nmo.load_model(save_path)
 
-        assert not hasattr(loaded_model, "stochastic_fit_summary_")
+        assert model.stochastic_fit_summary_ is not None
+        assert loaded_model.stochastic_fit_summary_ is None
 
 
 class TestPopulationGLMStochasticFit:

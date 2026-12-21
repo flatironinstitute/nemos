@@ -683,7 +683,6 @@ def test_inspect_npz(tmp_path, model_class, monkeypatch, capsys):
         "coef_: None",
         "dof_resid_: None",
         "intercept_: None",
-        "scale_: None",
     ]
     expected_out = "\n".join(lines) + "\n"
     assert out == expected_out

@@ -1,4 +1,9 @@
+import ast
+import importlib
 import inspect
+import itertools
+import pkgutil
+import sys
 import warnings
 from contextlib import nullcontext as does_not_raise
 
@@ -11,17 +16,26 @@ import scipy as sp
 import scipy.stats as sts
 import statsmodels.api as sm
 from numba import njit
+from sklearn.base import clone
 
 import nemos as nmo
+from code_tree_utilities import (
+    attribute_writes,
+    computed_name_writes,
+    public_fit_state_writers,
+)
 
 # Import helpers from conftest
 from conftest import (
+    AVAILABLE_OBSERVATION_MODELS,
     OBSERVATION_PER_MODEL,
     MockRegressor,
     _base_regressor_subclass_id,
     is_population_model,
 )
 from nemos._inverse_link_function_builder import LINK_NAME_TO_FUNC
+from nemos._observation_model_builder import instantiate_observation_model
+from nemos.batching import ArrayDataLoader
 from nemos.glm.validation import (
     ClassifierGLMValidator,
     GLMValidator,
@@ -31,6 +45,12 @@ from nemos.glm.validation import (
 from nemos.glm_hmm.validation import GLMHMMValidator
 from nemos.solvers._fista import OptimistixNAG
 from nemos.solvers._optax_optimistix_solvers import OptimistixOptaxGradientDescent
+
+# Import every submodule so all nemos classes are registered before collection.
+# this is used to collect all classes that have an observation model present in
+# the package.
+for _, _modname, _ in pkgutil.walk_packages(nmo.__path__, prefix="nemos."):
+    importlib.import_module(_modname)
 
 MODEL_REGISTRY = {
     "GLM": nmo.glm.GLM,
@@ -1088,6 +1108,271 @@ class TestLinkFunctionModels:
             model_cls(
                 **DEFAULTS[model_cls.__name__], inverse_link_function=link_func_string
             )
+
+
+# private attribute -> public property whose setter is its only allowed writer
+PRIVATE_ATTR_SETTERS = {
+    "_observation_model": "observation_model",
+    "_inverse_link_function": "inverse_link_function",
+}
+# this only works if all modules are imported
+# as done above via importlib.
+# the loop filters for nemos classes in every
+# module, then checks that the class has a property
+# that is settable with the name being one of the values
+# of the dict above.
+# sorting is necessary for xdist parallelization
+NEMOS_CLASSES_WITH_SETTERS = sorted(
+    {
+        obj
+        for _modname in sys.modules.copy()
+        if _modname.startswith("nemos.")
+        for obj in vars(sys.modules[_modname]).values()
+        if inspect.isclass(obj)
+        and obj.__module__.startswith("nemos.")
+        and any(
+            isinstance(getattr(obj, name, None), property)
+            for name in PRIVATE_ATTR_SETTERS.values()
+        )
+    },
+    key=lambda c: c.__qualname__,
+)
+
+
+@pytest.mark.metatest
+@pytest.mark.parametrize("private_attr, public_name", PRIVATE_ATTR_SETTERS.items())
+@pytest.mark.parametrize(
+    "model_cls", NEMOS_CLASSES_WITH_SETTERS, ids=lambda c: c.__qualname__
+)
+def test_private_attr_written_only_by_its_setter(model_cls, private_attr, public_name):
+    """The private attribute is written only inside the setter of its public property."""
+    outside = [
+        f"{c.__name__}.{f.name}"
+        for c, f, _ in attribute_writes(model_cls, private_attr)
+        if f"{public_name}.setter" not in [ast.unparse(d) for d in f.decorator_list]
+    ]
+    assert not outside, (
+        f"{private_attr} is written outside the ``{public_name}`` setter in {outside}. "
+        f"Assign ``self.{public_name}`` instead, so the fit state and solver are invalidated."
+    )
+
+
+# (class, method) -> why its computed-name setattr/delattr cannot write a PRIVATE_ATTR_SETTERS key
+COMPUTED_NAME_WRITES_ALLOWED = {
+    (
+        "Base",
+        "set_params",
+    ): "sets public parameter names, which go through the property setters",
+    (
+        "BaseRegressor",
+        "_invalidate_fit_state",
+    ): "sets fit-state keys, which end with an underscore",
+    ("GLM", "_set_model_params"): "sets extra-parameter keys plus an underscore",
+    (
+        "GLM",
+        "observation_model",
+    ): "sets and deletes extra-parameter keys plus an underscore",
+    ("GLMHMM", "__init__"): "sets extra-parameter keys plus an underscore",
+    ("GLMHMM", "_set_model_params"): "sets extra-parameter keys plus an underscore",
+    (
+        "GLMHMM",
+        "observation_model",
+    ): "sets and deletes extra-parameter keys plus an underscore",
+}
+
+
+@pytest.mark.metatest
+def test_computed_name_writes_are_allowlisted():
+    """Every setattr/delattr with a computed attribute name is reviewed in COMPUTED_NAME_WRITES_ALLOWED."""
+    found = {
+        (c.__name__, f.name)
+        for model_cls in NEMOS_CLASSES_WITH_SETTERS
+        for c, f, _ in computed_name_writes(model_cls)
+    }
+    assert found == COMPUTED_NAME_WRITES_ALLOWED.keys(), (
+        f"Not reviewed: {sorted(found - COMPUTED_NAME_WRITES_ALLOWED.keys())}. "
+        f"No longer present: {sorted(COMPUTED_NAME_WRITES_ALLOWED.keys() - found)}. "
+        f"Check that a new site cannot write any of {list(PRIVATE_ATTR_SETTERS)}, "
+        "then add it to COMPUTED_NAME_WRITES_ALLOWED with the reason."
+    )
+
+
+def _allowed_observation_models(model_cls):
+    """Observation models accepted by ``model_cls``."""
+    invalid = getattr(model_cls, "_invalid_observation_types", ())
+    return [
+        o
+        for o in AVAILABLE_OBSERVATION_MODELS
+        if not isinstance(instantiate_observation_model(o), invalid)
+    ]
+
+
+def _fake_fitted_model(model_name, **kwargs):
+    """Model with every fit-state attribute and the solver set to a non-None placeholder."""
+    model = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name](
+        **DEFAULTS[model_name], **kwargs
+    )
+    for key in model._get_fit_state():
+        setattr(model, key, 1.0)
+    model._solver = "solver"
+    return model
+
+
+OBS_MODEL_SWITCH_ROUTES = {
+    "string": lambda model, o: setattr(model, "observation_model", o),
+    "instance": lambda model, o: setattr(
+        model, "observation_model", instantiate_observation_model(o)
+    ),
+    "set_params": lambda model, o: model.set_params(observation_model=o),
+}
+MODELS_WITH_OBS_MODEL_PARAM = [
+    name
+    for name in MODEL_REGISTRY
+    if "observation_model" in HARD_CODED_GET_PARAMS_KEYS[name]
+]
+
+
+class TestFitStateResetOnSwitch:
+    @pytest.mark.parametrize("route", OBS_MODEL_SWITCH_ROUTES)
+    @pytest.mark.parametrize(
+        "model_name, old_obs, new_obs",
+        [
+            (name, old, new)
+            for name in MODELS_WITH_OBS_MODEL_PARAM
+            for old, new in itertools.permutations(
+                _allowed_observation_models(MODEL_REGISTRY[name]), 2
+            )
+        ],
+    )
+    def test_observation_model_switch_resets_fit_state(
+        self, model_name, old_obs, new_obs, route
+    ):
+        """Switching observation model resets the fit state to that of a new model and invalidates the solver."""
+        model = _fake_fitted_model(model_name, observation_model=old_obs)
+        OBS_MODEL_SWITCH_ROUTES[route](model, new_obs)
+        expected = MODEL_REGISTRY[model_name](
+            **DEFAULTS[model_name], observation_model=new_obs
+        )._get_fit_state()
+        assert model._get_fit_state() == expected
+        assert model._solver is None
+
+    @pytest.mark.parametrize(
+        "model_name, obs",
+        [
+            (name, o)
+            for name in MODELS_WITH_OBS_MODEL_PARAM
+            for o in _allowed_observation_models(MODEL_REGISTRY[name])
+        ],
+    )
+    def test_same_observation_model_type_keeps_fit_state(self, model_name, obs):
+        """Setting a new instance of the same observation model type keeps the fit state and the solver."""
+        model = _fake_fitted_model(model_name, observation_model=obs)
+        state = model._get_fit_state()
+        model.observation_model = instantiate_observation_model(obs)
+        assert model._get_fit_state() == state
+        assert model._solver == "solver"
+
+    @pytest.mark.parametrize("model_name", MODEL_WITH_LINK_FUNCTION_REGISTRY)
+    def test_link_switch_resets_fit_state(self, model_name):
+        """Switching the inverse link resets the fit state to that of a new model and invalidates the solver."""
+        model = _fake_fitted_model(model_name)
+        model.inverse_link_function = "softplus"
+        expected = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name](
+            **DEFAULTS[model_name]
+        )._get_fit_state()
+        assert model._get_fit_state() == expected
+        assert model._solver is None
+
+    @pytest.mark.parametrize(
+        "init_link, get_new_link",
+        [
+            (None, lambda model: None),
+            (None, lambda model: model.inverse_link_function),
+            ("softplus", lambda model: "softplus"),
+        ],
+        ids=["default-None", "default-current", "softplus-softplus"],
+    )
+    @pytest.mark.parametrize("model_name", MODEL_WITH_LINK_FUNCTION_REGISTRY)
+    def test_same_link_keeps_fit_state(self, model_name, init_link, get_new_link):
+        """Setting a link that resolves to the current one keeps the fit state and the solver."""
+        model = _fake_fitted_model(model_name, inverse_link_function=init_link)
+        state = model._get_fit_state()
+        model.inverse_link_function = get_new_link(model)
+        assert model._get_fit_state() == state
+        assert model._solver == "solver"
+
+
+def _one_observation_model_per_extra_params(model_name):
+    """One observation model accepted by ``model_name`` for each distinct set of extra parameters."""
+    model_cls = MODEL_WITH_LINK_FUNCTION_REGISTRY[model_name]
+    candidates = (
+        _allowed_observation_models(model_cls)
+        if "observation_model" in inspect.signature(model_cls).parameters
+        else OBSERVATION_PER_MODEL[model_name]
+    )
+    per_extra_params = {}
+    for o in candidates:
+        extra = "_".join(sorted(instantiate_observation_model(o).extra_params))
+        per_extra_params.setdefault(extra, o)
+    return list(per_extra_params.values())
+
+
+class TestFitStateNames:
+    @pytest.fixture(autouse=True)
+    def _patch_optimizer(
+        self,
+        patch_optimizer_run,
+        patch_optimizer_update,
+        instantiate_base_regressor_subclass,
+    ):
+        model_cls = instantiate_base_regressor_subclass.model.__class__
+        patch_optimizer_run(model_cls)
+        patch_optimizer_update(model_cls)
+
+    @pytest.mark.parametrize(
+        "instantiate_base_regressor_subclass, method_name",
+        [
+            ({"model": name, "obs_model": o, "simulate": True}, method_name)
+            for name, model_cls in MODEL_WITH_LINK_FUNCTION_REGISTRY.items()
+            for o in _one_observation_model_per_extra_params(name)
+            for method_name in public_fit_state_writers(model_cls)
+        ],
+        indirect=["instantiate_base_regressor_subclass"],
+        ids=lambda p: _base_regressor_subclass_id(p) if isinstance(p, dict) else p,
+    )
+    def test_fit_state_names_match_init(
+        self, instantiate_base_regressor_subclass, method_name
+    ):
+        """A public method that sets the fit state leaves the fit-state names of a new model."""
+        fixture = instantiate_base_regressor_subclass
+        X, y = fixture.X, fixture.y
+        # a clone is at its init state; the fixture model may carry fit attributes
+        model = clone(fixture.model)
+        if method_name == "stochastic_fit":
+            # stochastic optimization needs a fixed step, no linesearch and no acceleration
+            model.set_params(
+                solver_name="GradientDescent",
+                solver_kwargs={"stepsize": 0.001, "acceleration": False},
+            )
+        init_names = set(model._get_fit_state())
+        params = model.initialize_params(X, y)
+        inputs = {
+            "X": X,
+            "y": y,
+            "params": params,
+            "opt_state": model.initialize_optimizer_and_state(params, X, y),
+            "data": ArrayDataLoader(X, y, batch_size=100),
+        }
+        method = getattr(model, method_name)
+        required = [
+            k
+            for k, p in inspect.signature(method).parameters.items()
+            if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+        ]
+        missing = set(required) - inputs.keys()
+        assert not missing, f"Add an input for {sorted(missing)} of ``{method_name}``."
+        method(**{k: inputs[k] for k in required})
+        assert set(model._get_fit_state()) == init_names
 
 
 @pytest.mark.parametrize(
