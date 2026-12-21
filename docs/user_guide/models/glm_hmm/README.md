@@ -351,6 +351,28 @@ The output has the same format as the output of `smooth_proba`, and the same rul
 
 ### Decode state
 
+[`decode_state`](nemos.glm_hmm.GLMHMM.decode_state) returns the most likely sequence of hidden states, given all the observations of the session. By default, each sample gets a one-hot row with a 1 at the decoded state.
+
+```{code-cell} ipython3
+model.decode_state(X, y)[:3]
+```
+
+With `state_format="index"`, each sample gets the index of the decoded state instead.
+
+```{code-cell} ipython3
+states = model.decode_state(X, y, state_format="index")
+states[:10]
+```
+
+The most likely sequence can differ from the most probable state of each sample, as given by `smooth_proba`. The sequence is evaluated as a whole, including the transitions between consecutive states.
+
+```{code-cell} ipython3
+# samples where the decoded state is not the most probable state of that sample
+int((states != proba.argmax(axis=1)).sum())
+```
+
+Missing values, pynapple inputs and sessions follow the same rules as in `smooth_proba`. With pynapple inputs, the one-hot format returns a `TsdFrame`, and the index format a `Tsd`.
+
 ### Score
 
 ### Simulate
