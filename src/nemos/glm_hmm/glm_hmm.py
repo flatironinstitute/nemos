@@ -27,6 +27,7 @@ from ..observation_models import Observations
 from ..pytrees import FeaturePytree
 from ..regularizer import GroupLasso, Lasso, Regularizer, Ridge
 from ..tree_utils import pytree_map_and_reduce
+from ..type_casting import support_pynapple
 from ..typing import (
     DESIGN_INPUT_TYPE,
     ModelParamsT,
@@ -52,6 +53,14 @@ from .initialize_parameters import (
 from .params import GLMHMMParams, GLMHMMUserParams
 from .utils import compute_rate_per_state
 from .validation import GLMHMMValidator
+
+
+@support_pynapple(conv_type="jax")
+def _one_hot(x, n_states):
+    """Pynapple compatible 1-hot encoding with nan support."""
+    is_nan = jnp.isnan(x)
+    x = jax.nn.one_hot(x, n_states)
+    return jnp.where(is_nan[..., None], jnp.nan, x)
 
 
 class GLMHMM(
@@ -328,7 +337,7 @@ class GLMHMM(
 
     >>> states = model.decode_state(X, y, session_starts=is_new_mask)
     >>> states.shape
-    (200, 2)
+    (200,)
     >>> post = model.smooth_proba(X, y, session_starts=is_new_mask)
     >>> post.shape
     (200, 2)
@@ -995,6 +1004,7 @@ class GLMHMM(
             rank = jnp.linalg.matrix_rank(X)
             return (n_samples - rank - dof_intercept_and_hmm) * jnp.ones(n_neurons)
 
+    @support_pynapple(conv_type="jax")
     def _simulate(
         self,
         random_key: jax.Array,
@@ -1024,6 +1034,12 @@ class GLMHMM(
         simulated_states :
             State indices at each time point.
         """
+        valid = tree_utils.get_valid_multitree(X)
+        X, _, session_starts = self._preprocess_inputs(X, None, session_starts)
+
+        # make sure session_starts starts with a 1
+        session_starts = session_starts.at[0].set(True)
+
         # unpack log probabilities directly (avoid exp then log in categorical)
         log_initial_prob = params.hmm_params.log_initial_prob
         log_transition_prob = params.hmm_params.log_transition_prob
@@ -1075,6 +1091,21 @@ class GLMHMM(
             simulate_step, init_carry, (all_rates, session_starts, state_keys, obs_keys)
         )
 
+        simulated_activity = (
+            jnp.full((valid.shape[0], *simulated_activity.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(simulated_activity)
+        )
+        firing_rates = (
+            jnp.full((valid.shape[0], *firing_rates.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(firing_rates)
+        )
+        simulated_states = (
+            jnp.full((valid.shape[0], *simulated_states.shape[1:]), jnp.nan)
+            .at[valid]
+            .set(simulated_states)
+        )
         return simulated_activity, firing_rates, simulated_states
 
     def simulate(
@@ -1101,8 +1132,10 @@ class GLMHMM(
         state_format :
             Format for the returned states:
 
-            - ``"index"``: Integer array of shape ``(n_time_bins,)`` with state indices.
-            - ``"one-hot"``: Binary array of shape ``(n_time_bins, n_states)``.
+            - ``"index"`` (default): array of shape ``(n_time_bins,)`` with state
+              indices.
+            - ``"one-hot"``: array of shape ``(n_time_bins, n_states)`` with a
+              single 1 per row.
         session_starts :
             Optional session boundaries. Accepts:
 
@@ -1128,10 +1161,19 @@ class GLMHMM(
         simulated_states :
             Simulated hidden state trajectory. Shape depends on ``state_format``.
 
+        All outputs are float arrays with the length of ``feedforward_input``.
+        Samples with a NaN at the start or end of a session get a row of NaN
+        in every output. With a pynapple ``feedforward_input``, the outputs are
+        pynapple objects: ``Tsd``, or ``TsdFrame`` for 2-D outputs such as the
+        one-hot states.
+
         Raises
         ------
         ValueError
             If the model has not been fit.
+        ValueError
+            If ``feedforward_input`` contains NaN values in the interior of a
+            session.
 
         Examples
         --------
@@ -1162,21 +1204,14 @@ class GLMHMM(
             self._validate_and_prepare_inputs(feedforward_input, None, session_starts)
         )
 
-        # preprocess inputs (drop nans, extract data)
-        data, _, session_starts = self._preprocess_inputs(
-            feedforward_input, None, session_starts
-        )
-
         # run simulation
         simulated_activity, firing_rates, simulated_states = self._simulate(
-            random_key, params, data, session_starts
+            random_key, params, feedforward_input, session_starts
         )
 
         # format state output
         if state_format == "one-hot":
-            simulated_states = jax.nn.one_hot(
-                simulated_states, self._n_states, dtype=jnp.int32
-            )
+            simulated_states = _one_hot(simulated_states, self._n_states)
 
         return simulated_activity, firing_rates, simulated_states
 
@@ -1382,7 +1417,7 @@ class GLMHMM(
         X: Union[DESIGN_INPUT_TYPE, ArrayLike],
         y: ArrayLike,
         session_starts: Optional[ArrayLike] = None,
-        state_format: Literal["one-hot", "index"] = "one-hot",
+        state_format: Literal["one-hot", "index"] = "index",
     ) -> jnp.ndarray | nap.TsdFrame:
         """Compute the most likely hidden state sequence (Viterbi decoding).
 
@@ -1420,10 +1455,10 @@ class GLMHMM(
         state_format :
             Format of the returned state sequence:
 
-            - ``"one-hot"`` (default): binary array of shape
-              ``(n_time_bins, n_states)`` with a single 1 per row.
-            - ``"index"``: integer array of shape ``(n_time_bins,)`` with
+            - ``"index"`` (default): array of shape ``(n_time_bins,)`` with
               values in ``[0, n_states - 1]``.
+            - ``"one-hot"``: array of shape ``(n_time_bins, n_states)`` with a
+              single 1 per row.
 
         Returns
         -------
@@ -1463,7 +1498,7 @@ class GLMHMM(
 
         Examples
         --------
-        Decode the most likely state sequence as integer indices:
+        Decode the most likely state sequence as state indices (default):
 
         >>> import numpy as np
         >>> import nemos as nmo
@@ -1473,13 +1508,13 @@ class GLMHMM(
         >>> model = nmo.glm_hmm.GLMHMM(n_states=3, observation_model="Poisson").fit(
         ...     X, y
         ... )
-        >>> states = model.decode_state(X, y, state_format="index")
+        >>> states = model.decode_state(X, y)
         >>> states.shape
         (100,)
 
-        One-hot output (default):
+        One-hot output:
 
-        >>> states_onehot = model.decode_state(X, y)
+        >>> states_onehot = model.decode_state(X, y, state_format="one-hot")
         >>> states_onehot.shape
         (100, 3)
         >>> bool(np.all(states_onehot.sum(axis=1) == 1))

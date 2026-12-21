@@ -1222,7 +1222,7 @@ class TestHMMInference:
         elif method_name == "decode_state":
             if kwargs.get("state_format") == "index":
                 return (n_samples,)
-            else:  # one-hot (default)
+            else:  # one-hot
                 return (n_samples, n_states)
         else:
             raise ValueError(f"Unknown method: {method_name}")
@@ -1236,7 +1236,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1259,7 +1261,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1312,7 +1316,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1336,7 +1342,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1378,7 +1386,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1428,7 +1438,9 @@ class TestHMMInference:
         [
             pytest.param(("smooth_proba", {}), id="smooth_proba"),
             pytest.param(("filter_proba", {}), id="filter_proba"),
-            pytest.param(("decode_state", {}), id="decode_state-onehot"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
             pytest.param(
                 ("decode_state", {"state_format": "index"}), id="decode_state-index"
             ),
@@ -1452,17 +1464,25 @@ class TestHMMInference:
         )
 
     @pytest.mark.parametrize(
-        "method_name", ["smooth_proba", "filter_proba", "decode_state"]
+        "method_config",
+        [
+            pytest.param(("smooth_proba", {}), id="smooth_proba"),
+            pytest.param(("filter_proba", {}), id="filter_proba"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
+        ],
     )
-    def test_single_sample(self, method_name):
+    def test_single_sample(self, method_config):
         """Test smooth_proba with a single sample."""
+        method_name, kwargs = method_config
         model = MockHMM(n_states=3)
         X = np.random.rand(1, 2)
         y = np.random.rand(1)
         model.fit(X, y)
 
         # Get posteriors for single sample
-        out = getattr(model, method_name)(X, y)
+        out = getattr(model, method_name)(X, y, **kwargs)
 
         # Check shape
         assert out.shape == (1, model.n_states)
@@ -1474,10 +1494,18 @@ class TestHMMInference:
             assert jnp.allclose(jnp.sum(out), 1.0, rtol=1e-5)
 
     @pytest.mark.parametrize(
-        "method_name", ["smooth_proba", "filter_proba", "decode_state"]
+        "method_config",
+        [
+            pytest.param(("smooth_proba", {}), id="smooth_proba"),
+            pytest.param(("filter_proba", {}), id="filter_proba"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
+        ],
     )
-    def test_with_nans_filtered(self, method_name):
+    def test_with_nans_filtered(self, method_config):
         """Test that smooth_proba handles NaNs properly by filtering them."""
+        method_name, kwargs = method_config
         model = MockHMM(n_states=3)
         X = np.random.rand(10, 2)
         y = np.random.rand(10)
@@ -1492,18 +1520,26 @@ class TestHMMInference:
         X_with_nan[nan_indices] = np.nan
 
         # This should work - NaNs get filtered internally
-        posteriors = getattr(model, method_name)(X_with_nan, y_with_nan)
+        posteriors = getattr(model, method_name)(X_with_nan, y_with_nan, **kwargs)
 
         # Check that we get valid output (NaN rows filtered)
         assert posteriors.shape[1] == model.n_states
         assert posteriors.shape[0] == X.shape[0]
 
     @pytest.mark.parametrize(
-        "method_name", ["smooth_proba", "filter_proba", "decode_state"]
+        "method_config",
+        [
+            pytest.param(("smooth_proba", {}), id="smooth_proba"),
+            pytest.param(("filter_proba", {}), id="filter_proba"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
+        ],
     )
     @pytest.mark.parametrize("nan_location", [[], [0, 1, 10, 11, 12]])
     @ESTEP_TYPE
-    def test_pynapple_in_pynapple_out_X(self, method_name, nan_location, estep_type):
+    def test_pynapple_in_pynapple_out_X(self, method_config, nan_location, estep_type):
+        method_name, kwargs = method_config
         model = MockHMM(n_states=3, estep_type=estep_type)
         X = np.random.rand(100, 2)
         y = np.random.rand(100)
@@ -1511,18 +1547,26 @@ class TestHMMInference:
         X[nan_location] = np.nan
         ep = nap.IntervalSet([0, 10], [9, 500])
         X = nap.TsdFrame(t=np.arange(X.shape[0]), d=X, time_support=ep)
-        out = getattr(model, method_name)(X, y)
+        out = getattr(model, method_name)(X, y, **kwargs)
         assert isinstance(out, nap.TsdFrame), "Did not return pynapple!"
         assert np.all(np.isnan(out[nan_location])), (
             "Not returning NaNs in the expected location!"
         )
 
     @pytest.mark.parametrize(
-        "method_name", ["smooth_proba", "filter_proba", "decode_state"]
+        "method_config",
+        [
+            pytest.param(("smooth_proba", {}), id="smooth_proba"),
+            pytest.param(("filter_proba", {}), id="filter_proba"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
+        ],
     )
     @pytest.mark.parametrize("nan_location", [[], [0, 1, 10, 11, 12]])
     @ESTEP_TYPE
-    def test_pynapple_in_pynapple_out_y(self, method_name, nan_location, estep_type):
+    def test_pynapple_in_pynapple_out_y(self, method_config, nan_location, estep_type):
+        method_name, kwargs = method_config
         model = MockHMM(n_states=3, estep_type=estep_type)
         X = np.random.rand(100, 2)
         y = np.random.rand(100)
@@ -1530,7 +1574,7 @@ class TestHMMInference:
         y[nan_location] = np.nan
         ep = nap.IntervalSet([0, 10], [9, 500])
         y = nap.Tsd(t=np.arange(y.shape[0]), d=y, time_support=ep)
-        posteriors = getattr(model, method_name)(X, y)
+        posteriors = getattr(model, method_name)(X, y, **kwargs)
         assert isinstance(posteriors, nap.TsdFrame), "Did not return pynapple!"
         assert np.all(np.isnan(posteriors[nan_location])), (
             "Not returning NaNs in the expected location!"
@@ -1592,17 +1636,25 @@ class TestHMMInference:
 
     @pytest.mark.parametrize("n_states", [2, 3, 5])
     @pytest.mark.parametrize(
-        "method_name", ["smooth_proba", "filter_proba", "decode_state"]
+        "method_config",
+        [
+            pytest.param(("smooth_proba", {}), id="smooth_proba"),
+            pytest.param(("filter_proba", {}), id="filter_proba"),
+            pytest.param(
+                ("decode_state", {"state_format": "one-hot"}), id="decode_state-onehot"
+            ),
+        ],
     )
-    def test_different_n_states(self, n_states, method_name):
+    def test_different_n_states(self, n_states, method_config):
         """Test smooth_proba with different numbers of states."""
+        method_name, kwargs = method_config
         model = MockHMM(n_states=n_states)
         n_samples, n_features = 100, 2
         X = np.random.rand(n_samples, n_features)
         y = np.random.rand(n_samples)
         model.fit(X, y)
 
-        out = getattr(model, method_name)(X, y)
+        out = getattr(model, method_name)(X, y, **kwargs)
 
         # Check shape
         assert out.shape == (

@@ -1533,6 +1533,78 @@ class TestSimulate:
             f"The extra parameters used in simulations differ from the provided for observation model {obs_model}."
         )
 
+    @pytest.fixture
+    def fitted_model(self, glm_hmm_data, mock_glm_hmm_optimizer_run):
+        model = GLMHMM(n_states=glm_hmm_data["n_states"])
+        model.fit(
+            glm_hmm_data["X"],
+            glm_hmm_data["y"],
+            init_params=filter_params(glm_hmm_data["init_params"], model),
+        )
+        return model
+
+    @pytest.mark.parametrize("state_format", ["index", "one-hot"])
+    @pytest.mark.parametrize("n_start, n_end", [(0, 0), (3, 0), (0, 2), (3, 2)])
+    def test_simulate_nan_rows_at_session_edges(
+        self, state_format, n_start, n_end, fitted_model, glm_hmm_data
+    ):
+        """Samples with a NaN get NaN rows in every output; the other rows match a simulation without them."""
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        n = X.shape[0]
+        is_nan = np.zeros(n, dtype=bool)
+        is_nan[:n_start] = True
+        is_nan[n - n_end :] = True
+        X[is_nan] = np.nan
+
+        key = jax.random.key(0)
+        outputs = fitted_model.simulate(key, X, state_format=state_format)
+        outputs_valid = fitted_model.simulate(
+            key, X[~is_nan], state_format=state_format
+        )
+
+        for out, out_valid in zip(outputs, outputs_valid):
+            out = np.asarray(out).reshape(n, -1)
+            assert np.all(np.isnan(out[is_nan]))
+            np.testing.assert_array_equal(
+                out[~is_nan], np.asarray(out_valid).reshape(n - is_nan.sum(), -1)
+            )
+
+    def test_simulate_one_hot_matches_index(self, fitted_model, glm_hmm_data):
+        """The one-hot states have a single 1 per row, at the index of the state."""
+        key = jax.random.key(0)
+        _, _, index = fitted_model.simulate(
+            key, glm_hmm_data["X"], state_format="index"
+        )
+        _, _, one_hot = fitted_model.simulate(
+            key, glm_hmm_data["X"], state_format="one-hot"
+        )
+        one_hot = np.asarray(one_hot)
+        np.testing.assert_array_equal(one_hot.sum(axis=1), 1)
+        np.testing.assert_array_equal(one_hot.argmax(axis=1), np.asarray(index))
+
+    @pytest.mark.parametrize(
+        "state_format, states_type",
+        [("index", nap.Tsd), ("one-hot", nap.TsdFrame)],
+    )
+    @pytest.mark.parametrize("n_nan", [0, 3])
+    def test_simulate_pynapple_input_returns_pynapple(
+        self, state_format, states_type, n_nan, fitted_model, glm_hmm_data
+    ):
+        """A pynapple input gives pynapple outputs on the time axis of the input."""
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        X[:n_nan] = np.nan
+        (X_tsd,) = to_pynapple(X)
+
+        activity, rates, states = fitted_model.simulate(
+            jax.random.key(0), X_tsd, state_format=state_format
+        )
+
+        assert isinstance(activity, nap.Tsd)
+        assert isinstance(rates, nap.Tsd)
+        assert isinstance(states, states_type)
+        for out in (activity, rates, states):
+            np.testing.assert_array_equal(out.t, X_tsd.t)
+
 
 # ---------------------------------------------------------------------------
 # TestLogLikelihood — _log_likelihood input shapes and cache behavior
@@ -2533,7 +2605,8 @@ class TestInferenceMethods:
     """GLMHMM.smooth_proba/filter_proba/decode_state are thin overrides that add a
     GLM-HMM-specific docstring example and delegate to BaseHMM. These tests
     confirm the override wires X/y/session_starts/state_format through and that
-    the public surface returns the expected shapes."""
+    the public surface returns the expected shapes. The score tests cover the
+    aggregation of the per-sample terms in BaseHMM.score."""
 
     @pytest.fixture
     def fitted_model(self, glm_hmm_data, mock_glm_hmm_optimizer_run):
@@ -2666,6 +2739,42 @@ class TestInferenceMethods:
         X_tsd = nap.TsdFrame(t=np.arange(n, dtype=float), d=glm_hmm_data["X"])
         y_tsd = nap.Tsd(t=np.arange(n, dtype=float), d=glm_hmm_data["y"])
         assert isinstance(fitted_model.smooth_proba(X_tsd, y_tsd), nap.TsdFrame)
+
+    @pytest.mark.parametrize("n_nan", [0, 3])
+    def test_score_aggregates_per_sample_terms(
+        self, n_nan, fitted_model, glm_hmm_data, monkeypatch
+    ):
+        """score passes the per-sample terms of the valid samples to the aggregator and returns its output."""
+        computed = []
+        real = BaseHMM._log_normalizers
+
+        def spy(self_inner, *args):
+            out = real(self_inner, *args)
+            computed.append(out)
+            return out
+
+        monkeypatch.setattr(BaseHMM, "_log_normalizers", spy)
+        received = []
+
+        def aggregate(terms):
+            received.append(terms)
+            return "aggregated"
+
+        X = np.array(glm_hmm_data["X"], dtype=float)
+        X[:n_nan] = np.nan
+        out = fitted_model.score(
+            X, glm_hmm_data["y"], aggregate_sample_scores=aggregate
+        )
+
+        assert out == "aggregated"
+        assert received[0].shape == (X.shape[0] - n_nan,)
+        np.testing.assert_array_equal(received[0], computed[0])
+
+    def test_score_default_aggregate_is_mean(self, fitted_model, glm_hmm_data):
+        """The default score is the mean of the per-sample terms."""
+        X, y = glm_hmm_data["X"], glm_hmm_data["y"]
+        terms = fitted_model.score(X, y, aggregate_sample_scores=lambda x: x)
+        np.testing.assert_allclose(fitted_model.score(X, y), jnp.mean(terms))
 
 
 def test_get_optimal_solver_params_config():
