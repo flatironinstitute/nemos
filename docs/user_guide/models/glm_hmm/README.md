@@ -442,6 +442,49 @@ states_nap
 
 ### Update
 
+For full control of the EM loop, call [`update`](nemos.glm_hmm.GLMHMM.update) to do each iteration yourself. [`initialize_params`](nemos.glm_hmm.GLMHMM.initialize_params) returns the initial parameters. [`initialize_optimizer_and_state`](nemos.glm_hmm.GLMHMM.initialize_optimizer_and_state) sets up the solver of the M-step. Each call to `update` runs one EM iteration, an E-step and then an M-step, and sets the fitted attributes of the model.
+
+```{code-cell} ipython3
+model_em = nmo.glm_hmm.GLMHMM(3)
+
+params = model_em.initialize_params(X, y)
+opt_state = model_em.initialize_optimizer_and_state(params, X, y)
+
+for _ in range(5):
+    params, opt_state = model_em.update(params, opt_state, X, y)
+    print(f"score: {model_em.score(X, y)}")
+```
+
+The loop body can contain any code. Examples are a log of the score at each iteration, or your own stopping rule.
+
+Missing values are allowed only at the start or the end of a session, and a missing value inside a session raises an error. The EM iteration drops the samples with a missing value.
+
+The Markov chain restarts at each session start, as in the fit. For array inputs, pass `session_starts` to `update`, otherwise the whole input is a single session.
+
+(glm-hmm-model-configuration)=
+## Model configurations
+
+(glm-hmm-observation-model)=
+### Observation models
+
+(glm-hmm-inverse-link)=
+### Inverse link function
+
+(glm-hmm-regularizers)=
+### Regularizers
+
+(glm-hmm-dirichlet-priors)=
+### Dirichlet priors
+
+(glm-hmm-solvers)=
+### Solvers
+
+(glm-hmm-estep-type)=
+### E-step type
+
+(glm-hmm-initialization)=
+### Initialization
+
 ## References
 
 [1] Bengio, Y., & Frasconi, P. (1995). An input-output HMM architecture. In G. Tesauro, D. S. Touretzky, & T. K. Leen (Eds.), Advances in neural information processing systems (Vol. 7, pp. 427–434). MIT Press.
