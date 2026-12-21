@@ -500,6 +500,7 @@ def test_second_order_solvers_do_not_read_a_flat_optimum_as_a_failed_search(
 
 
 @pytest.mark.parametrize("solver_cls, regularizer_cls, strength", _STALL_CASES)
+@pytest.mark.solver_related
 @pytest.mark.requires_x64
 def test_second_order_solvers_converge_at_a_tolerance_below_the_search_noise_floor(
     solver_cls, regularizer_cls, strength
@@ -543,6 +544,7 @@ def _poisson(params, X, y):
 
 
 @pytest.mark.parametrize("solver_cls, regularizer_cls, strength", _STALL_CASES)
+@pytest.mark.solver_related
 @pytest.mark.requires_x64
 def test_second_order_end_to_end(solver_cls, regularizer_cls, strength):
     np.random.seed(0)
