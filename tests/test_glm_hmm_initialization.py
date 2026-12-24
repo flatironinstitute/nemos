@@ -937,13 +937,18 @@ class TestGenerateGLMHMMInitialParams:
             )
         obs = instantiate_observation_model(obs_model)
         X = jnp.ones((50, 5))
-        y = jnp.full(50, 2.0)
+        rate_range = obs.rate_range
+        if all(r < float("inf") for r in rate_range):
+            val = sum(rate_range) / 2.0
+        else:
+            val = 2.0
+        y = jnp.full(50, val)
         par = generate_glm_hmm_initial_model_params(3, X, y, lambda x: x, obs)
         coef = par.pop("coef")
         intercept = par.pop("intercept")
 
         assert jnp.abs(coef).max() < 0.01
-        assert jnp.allclose(intercept, 2.0)
+        assert jnp.allclose(intercept, val)
         assert all(jnp.all(par[k] == v.default) for k, v in obs.extra_params.items())
 
     def test_random_key_affects_output(self):

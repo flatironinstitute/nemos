@@ -371,7 +371,7 @@ print(nmo.glm.ClassifierGLM(classes=n_classes).solver_name)
 print(nmo.glm.ClassifierGLM(classes=n_classes, regularizer="Lasso", regularizer_strength=0.01).solver_name)
 ```
 
-[Solvers](../../solvers.md) describes which solver accepts which regularizer, which solver to use, and how to register your own solver.
+Each regularizer accepts only some solvers, listed by its [`allowed_solvers`](regularizers-attributes) attribute.
 
 (classifier-parameter-specification)=
 ## Parameter specification
